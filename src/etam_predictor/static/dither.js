@@ -19,7 +19,7 @@ const BAYER8 = (() => {
 })();
 const threshold = (x, y) => (BAYER8[(y & 7) * 8 + (x & 7)] + 0.5) / 64;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const SWEEP = ["#c8102e", "#ff6a55", "#f7ba77"]; // Aggie red -> coral -> apricot
+const SWEEP = ["#8b5cf6", "#e45fd0", "#ffb3d9"]; // violet -> magenta -> kitty pink
 
 function tint(g, W, H, vertical = false) {
   g.globalCompositeOperation = "source-in";

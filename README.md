@@ -12,11 +12,13 @@ uv run etam-predictor          # http://127.0.0.1:8000  (HOST / PORT env vars ov
 uv run pytest
 ```
 
-The UI is a six-step wizard (Cycle → Record → Classes → Majors → Application → Results) in an
-"Aggie dither" style: cram's ordered-dither dots (a still page field and a living band behind step
-titles, `static/dither.js`) and Geist Pixel titles, with rika!/kitty's panes, pill chips, tile washes,
-goal rings and Rika's ring-and-core mark (the AI loading screen), in Texas A&M maroon. Fonts (Geist
-Mono, Geist Pixel, Hanken Grotesk) are bundled under the SIL OFL (`static/fonts/LICENSE-*.txt`).
+The UI is a 3D coverflow carousel of six slides (Cycle → Record → Classes → Majors → Application →
+Results): scroll sideways, swipe, click a peeking slide, use the dots/arrows, or ← →. The Results
+slide calculates when you land on it and names anything missing. Styling: rika!/kitty's Blossom palette
+pushed to hot pink and violet, kitty's ASCII blossom and sleeping cat (`static/ascii.js`), cram's
+ordered-dither dot bands (`static/dither.js`) and Geist Pixel figures, and custom listbox dropdowns
+over the native selects (`static/pretty-select.js`, with search for long lists). Fonts (Geist Mono,
+Geist Pixel, Hanken Grotesk) are bundled under the SIL OFL (`static/fonts/LICENSE-*.txt`).
 
 ## AI judge
 

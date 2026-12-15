@@ -9,23 +9,24 @@
 </head>
 <body>
 <canvas class="dither-field" id="field" aria-hidden="true"></canvas>
-<header class="bar">
-  <div class="bar-inner">
-    <div class="brand">
-      <span class="rika-mark" aria-hidden="true"><span class="ring"></span><span class="core"></span></span>
-      <span class="word">etam<span class="pct">%</span></span>
-    </div>
-    <span class="chip" data-tone="maroon"><span class="chip-dot"></span>Texas A&amp;M Engineering · unofficial</span>
+<div class="petals" id="petals" aria-hidden="true"></div>
+<pre class="watermark" id="watermark" aria-hidden="true"></pre>
+
+<header class="top">
+  <div class="brand">
+    <span class="rika-mark" aria-hidden="true"><span class="ring"></span><span class="core"></span></span>
+    <span class="word">etam<span class="pct">%</span></span>
+    <pre class="mini-blossom" id="mini-blossom" aria-hidden="true"></pre>
   </div>
-  <nav class="rail" aria-label="Steps"><ol id="rail"></ol><div class="progress" id="progress" aria-hidden="true"></div></nav>
+  <span class="chip" data-tone="pink"><span class="chip-dot"></span>Texas A&amp;M Engineering · unofficial</span>
 </header>
 
-<main class="wrap">
-  <div class="band-wrap" aria-hidden="true"><canvas id="band"></canvas></div>
-  <!-- Step 1: cycle -->
-  <section class="step" data-step="0" aria-labelledby="h-cycle">
+<main class="deck" id="deck" aria-roledescription="carousel" aria-label="ETAM predictor steps">
+  <section class="step slide" data-step="0" aria-roledescription="slide" aria-label="Step 1 of 6: Cycle">
+    <span class="slide-num" aria-hidden="true">01</span>
+    <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
     <h1 id="h-cycle">When are you applying?</h1>
-    <p class="lede">Your odds of entering each engineering major through Entry to a Major, from the published rules and official placement results.</p>
+    <p class="lede">Your odds of entering each engineering major through Entry to a Major, from the published rules and official placement results. Scroll sideways, swipe, or use the arrows.</p>
     <div class="panel">
       <label class="field">Application cycle
         <select id="cycle"></select>
@@ -38,8 +39,9 @@
     </div>
   </section>
 
-  <!-- Step 2: record -->
-  <section class="step" data-step="1" aria-labelledby="h-record" hidden>
+  <section class="step slide" data-step="1" aria-roledescription="slide" aria-label="Step 2 of 6: Record">
+    <span class="slide-num" aria-hidden="true">02</span>
+    <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
     <h1 id="h-record">Your record</h1>
     <p class="lede">GPA at the end of the semester you apply in. Not sure? Predict it below.</p>
     <div class="panel grid">
@@ -103,8 +105,9 @@
     </div>
   </section>
 
-  <!-- Step 3: classes -->
-  <section class="step" data-step="2" aria-labelledby="h-classes" hidden>
+  <section class="step slide" data-step="2" aria-roledescription="slide" aria-label="Step 3 of 6: Classes">
+    <span class="slide-num" aria-hidden="true">03</span>
+    <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
     <h1 id="h-classes">Classes</h1>
     <p class="lede">Two math, two science and two engineering courses at TAMU with a C or better make you eligible. AP and dual credit do not count.</p>
     <label class="switch-row panel">
@@ -123,15 +126,17 @@
     </div>
   </section>
 
-  <!-- Step 4: majors -->
-  <section class="step" data-step="3" aria-labelledby="h-majors" hidden>
+  <section class="step slide" data-step="3" aria-roledescription="slide" aria-label="Step 4 of 6: Majors">
+    <span class="slide-num" aria-hidden="true">04</span>
+    <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
     <h1 id="h-majors">Rank your majors</h1>
     <p class="lede">Three to five, in order. Offers are binding and there is no appeal, so list only majors you would accept.</p>
     <ol class="panel choices" id="choices"></ol>
   </section>
 
-  <!-- Step 5: application -->
-  <section class="step" data-step="4" aria-labelledby="h-app" hidden>
+  <section class="step slide" data-step="4" aria-roledescription="slide" aria-label="Step 5 of 6: Application">
+    <span class="slide-num" aria-hidden="true">05</span>
+    <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
     <h1 id="h-app">Your application</h1>
     <p class="lede">Optional. An AI reviewer scores the evidence your ETAM essays would draw on: projects, leadership, work, awards and interest in each major. It never writes essays; TAMU treats AI-written ETAM essays as an Honor Code matter.</p>
     <div class="panel">
@@ -142,7 +147,7 @@
       <label class="drop" for="files" id="drop">
         <input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.gif,image/*">
         <span class="drop-title">Paste a screenshot, drop files, or choose them</span>
-        <span class="drop-sub"><kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere on this step · PNG, JPG, PDF, DOCX, TXT · up to 4</span>
+        <span class="drop-sub"><kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere on this slide · PNG, JPG, PDF, DOCX, TXT · up to 4</span>
       </label>
       <ul class="thumbs" id="thumbs" aria-label="Attached files"></ul>
       <div class="row-actions">
@@ -153,28 +158,25 @@
     <div id="judgment" class="panel" hidden></div>
   </section>
 
-  <!-- Step 6: results -->
-  <section class="step" data-step="5" aria-labelledby="h-results" hidden>
+  <section class="step slide" data-step="5" aria-roledescription="slide" aria-label="Step 6 of 6: Results">
+    <span class="slide-num" aria-hidden="true">06</span>
+    <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
     <div id="results"></div>
   </section>
-
-  <footer id="sources"></footer>
 </main>
 
-<div class="dock">
-  <div class="dock-inner">
-    <button type="button" class="btn ghost" id="back-btn">Back</button>
-    <span class="status" id="nav-status" role="status"></span>
-    <button type="button" class="btn primary" id="next-btn">Next</button>
-  </div>
-</div>
+<nav class="pager" aria-label="Steps">
+  <button type="button" class="orb" id="prev-btn" aria-label="Previous step"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
+  <ol id="dots"></ol>
+  <button type="button" class="orb wide" id="next-btn"><span id="next-label">Next</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>
+</nav>
+<p class="nav-status" id="nav-status" role="status"></p>
 
 <div class="loading" id="loading" hidden role="alertdialog" aria-modal="true" aria-labelledby="loading-title" aria-describedby="loading-sub">
   <div class="loading-card">
-    <div class="loading-band" aria-hidden="true"><canvas id="loading-band"></canvas><span class="rika-mark big active"><span class="ring"></span><span class="core"></span></span></div>
-    <h2 id="loading-title">Reviewing your application</h2>
+    <div class="loading-band" aria-hidden="true"><canvas id="loading-band"></canvas><div class="sleeper" id="sleeper"></div></div>
+    <h2 id="loading-title"><span class="spin" id="spin" aria-hidden="true">|</span> Reviewing your application</h2>
     <p id="loading-sub">The AI reads your evidence and scores it against Texas A&amp;M first-year engineering applicants. This usually takes 15 to 30 seconds.</p>
-    <div class="loading-track" aria-hidden="true"><span></span></div>
     <p class="loading-time" id="loading-time" aria-live="off">0 s</p>
   </div>
 </div>
