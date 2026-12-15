@@ -142,3 +142,14 @@ def test_judge_accepts_a_pasted_image_alone(monkeypatch):
     prompt, images = backend.calls[0]
     assert len(images) == 1 and images[0][2] == "image/png"
     assert "image" in prompt.lower()
+
+
+def test_eligibility_endpoint_counts_groups_for_live_counters():
+    res = client.post("/api/eligibility", json={"courses": [
+        {"code": "MATH 151", "grade": "A"}, {"code": "MATH 152", "grade": "IP"},
+        {"code": "CHEM 107", "grade": "B"},  # without CHEM 117 the lab pair is incomplete
+        {"code": "ENGR 102", "grade": "D"},  # below C does not count
+    ]}).json()
+    assert res["math"] == {"done": 1, "pending": 1, "needed": 2, "met": False}
+    assert res["science"]["done"] == 0
+    assert res["engineering"]["done"] == 0

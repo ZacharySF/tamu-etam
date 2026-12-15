@@ -8,31 +8,26 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas class="dither-field" id="field" aria-hidden="true"></canvas>
-<div class="petals" id="petals" aria-hidden="true"></div>
-<pre class="watermark" id="watermark" aria-hidden="true"></pre>
+<div class="sky" id="sky" aria-hidden="true"></div>
 
 <header class="top">
   <div class="brand">
     <span class="rika-mark" aria-hidden="true"><span class="ring"></span><span class="core"></span></span>
     <span class="word">etam<span class="pct">%</span></span>
-    <pre class="mini-blossom" id="mini-blossom" aria-hidden="true"></pre>
   </div>
-  <span class="chip" data-tone="pink"><span class="chip-dot"></span>Texas A&amp;M Engineering · unofficial</span>
 </header>
 
 <main class="deck" id="deck" aria-roledescription="carousel" aria-label="ETAM predictor steps">
   <section class="step slide" data-step="0" aria-roledescription="slide" aria-label="Step 1 of 6: Cycle">
     <span class="slide-num" aria-hidden="true">01</span>
     <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
-    <h1 id="h-cycle">When are you applying?</h1>
-    <p class="lede">Your odds of entering each engineering major through Entry to a Major, from the published rules and official placement results. Scroll sideways, swipe, or use the arrows.</p>
+    <h1>When are you applying?</h1>
+    <p class="lede">Your odds for each engineering major through <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/index.html" target="_blank" rel="noopener">ETAM</a>.</p>
     <div class="panel">
-      <label class="field">Application cycle
+      <label class="field">Cycle
         <select id="cycle"></select>
-        <small id="cycle-note"></small>
       </label>
-      <label class="field narrow">Applicant pool vs. the comparison cycle (%)
+      <label class="field narrow">Applicant pool change (%)
         <input id="cohort_growth" type="number" step="1" min="-30" max="50">
         <small id="cohort-note"></small>
       </label>
@@ -42,30 +37,30 @@
   <section class="step slide" data-step="1" aria-roledescription="slide" aria-label="Step 2 of 6: Record">
     <span class="slide-num" aria-hidden="true">02</span>
     <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
-    <h1 id="h-record">Your record</h1>
-    <p class="lede">GPA at the end of the semester you apply in. Not sure? Predict it below.</p>
+    <h1>Your record</h1>
+    <p class="lede">GPA at the end of the semester you apply.</p>
     <div class="panel grid">
-      <label class="field">Cumulative TAMU GPA
+      <label class="field">Cumulative GPA
         <input id="cum_gpa" type="number" min="0" max="4" step="0.01" value="3.40" inputmode="decimal">
       </label>
       <label class="field">Term GPA
         <input id="term_gpa" type="number" min="0" max="4" step="0.01" value="3.40" inputmode="decimal">
       </label>
-      <label class="field">Semester you apply in
+      <label class="field">Applying in
         <select id="semester">
-          <option value="2">2nd semester</option>
-          <option value="3">3rd semester</option>
-          <option value="4">4th semester (last chance)</option>
+          <option value="2">Semester 2</option>
+          <option value="3">Semester 3</option>
+          <option value="4">Semester 4 (last chance)</option>
         </select>
       </label>
-      <label class="field">First math course at TAMU
+      <label class="field">First math at TAMU
         <select id="start_math">
           <option value="151+">MATH 151 or higher</option>
           <option value="150">MATH 150</option>
           <option value="other">Below MATH 150</option>
         </select>
       </label>
-      <label class="field">Current campus
+      <label class="field">Campus
         <select id="campus">
           <option>College Station</option>
           <option>Galveston</option>
@@ -75,83 +70,73 @@
     </div>
 
     <details class="panel predict" id="project-panel">
-      <summary>Predict my end-of-semester GPA</summary>
+      <summary>Not sure? Predict my GPA</summary>
       <div class="grid">
-        <label class="field">TAMU GPA so far <small>before this semester; blank if first</small>
+        <label class="field">GPA so far <small>blank if first semester</small>
           <input id="p_current_gpa" type="number" min="0" max="4" step="0.01" placeholder="e.g. 3.50">
         </label>
-        <label class="field">Graded hours so far
+        <label class="field">Hours so far
           <input id="p_current_hours" type="number" min="0" max="200" step="1" placeholder="e.g. 15">
         </label>
-        <label class="field">Expected GPA this semester <small>if classes have no expected grades</small>
+        <label class="field">This semester's GPA
           <input id="p_term_gpa" type="number" min="0" max="4" step="0.01" placeholder="e.g. 3.30">
         </label>
         <label class="field">Hours this semester
           <input id="p_term_hours" type="number" min="1" max="25" step="1" value="15">
         </label>
       </div>
-      <p class="hint">Expected grades on in-progress classes (step 3) take priority over the semester guess.</p>
       <div class="row-actions">
-        <button type="button" class="btn ghost" id="project-btn">Predict and fill in</button>
+        <button type="button" class="btn ghost" id="project-btn">Fill in</button>
         <span class="status" id="project-status" role="status"></span>
       </div>
     </details>
 
     <div class="panel checks">
-      <label class="check"><input type="checkbox" id="full_time" checked><span>Full-time, and earned full-time credit, every long semester</span></label>
-      <label class="check"><input type="checkbox" id="national_merit"><span>National Merit Semifinalist or Finalist</span></label>
-      <label class="check"><input type="checkbox" id="honor_violation"><span>Honor code violation on record</span></label>
-      <label class="check"><input type="checkbox" id="incomplete"><span>Temporary grade of I (incomplete)</span></label>
+      <label class="check"><input type="checkbox" id="full_time" checked><span>Full-time every semester</span></label>
+      <label class="check"><input type="checkbox" id="national_merit"><span>National Merit Semifinalist/Finalist</span></label>
+      <label class="check"><input type="checkbox" id="honor_violation"><span>Honor code violation</span></label>
+      <label class="check"><input type="checkbox" id="incomplete"><span>Incomplete (I) grade</span></label>
     </div>
   </section>
 
   <section class="step slide" data-step="2" aria-roledescription="slide" aria-label="Step 3 of 6: Classes">
     <span class="slide-num" aria-hidden="true">03</span>
     <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
-    <h1 id="h-classes">Classes</h1>
-    <p class="lede">Two math, two science and two engineering courses at TAMU with a C or better make you eligible. AP and dual credit do not count.</p>
+    <h1>Classes</h1>
+    <p class="lede">2 of each, taken at TAMU with a C or better. <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html" target="_blank" rel="noopener">Rules</a></p>
     <label class="switch-row panel">
       <input type="checkbox" id="courses_unknown" role="switch">
-      <span><strong>I don't know my classes yet</strong><small>Assume the six ETAM courses get done and use only my GPA guess.</small></span>
+      <span><strong>Don't know them yet</strong><small>Use my GPA only.</small></span>
     </label>
-    <div id="course-entry" class="panel">
-      <div class="quick" id="quick-add" aria-label="Quick add"></div>
-      <div class="table-wrap">
-        <table class="courses">
-          <thead><tr><th>Course</th><th>Grade</th><th>Expected</th><th>Hours</th><th>At TAMU</th><th><span class="sr-only">Remove</span></th></tr></thead>
-          <tbody id="course-rows"></tbody>
-        </table>
-      </div>
-      <button type="button" class="btn ghost" id="add-course">Add class</button>
-    </div>
+    <div id="course-entry" class="req-grid"></div>
   </section>
 
   <section class="step slide" data-step="3" aria-roledescription="slide" aria-label="Step 4 of 6: Majors">
     <span class="slide-num" aria-hidden="true">04</span>
     <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
-    <h1 id="h-majors">Rank your majors</h1>
-    <p class="lede">Three to five, in order. Offers are binding and there is no appeal, so list only majors you would accept.</p>
+    <h1>Rank your majors</h1>
+    <p class="lede">3 to 5, in order. Offers are <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/application-preview.html" target="_blank" rel="noopener">binding</a>.</p>
     <ol class="panel choices" id="choices"></ol>
   </section>
 
   <section class="step slide" data-step="4" aria-roledescription="slide" aria-label="Step 5 of 6: Application">
     <span class="slide-num" aria-hidden="true">05</span>
     <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
-    <h1 id="h-app">Your application</h1>
-    <p class="lede">Optional. An AI reviewer scores the evidence your ETAM essays would draw on: projects, leadership, work, awards and interest in each major. It never writes essays; TAMU treats AI-written ETAM essays as an Honor Code matter.</p>
+    <h1>Your application</h1>
+    <p class="lede">Optional. AI scores your projects, leadership, work and awards. It never writes <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/essays.html" target="_blank" rel="noopener">essays</a>.</p>
     <div class="panel">
-      <label class="field">Type or paste your achievements
-        <textarea id="typed" rows="7" maxlength="20000" placeholder="Robotics team drivetrain lead (2026): designed a 6-motor gearbox in SolidWorks&#10;Shift lead at H-E-B, trained 6 new hires&#10;UIL Science state qualifier"></textarea>
+      <label class="field">Achievements
+        <textarea id="typed" rows="6" maxlength="20000" placeholder="Robotics drivetrain lead: 6-motor gearbox in SolidWorks&#10;H-E-B shift lead&#10;UIL Science state qualifier"></textarea>
       </label>
-      <div class="or"><span>and/or</span></div>
+      <div class="or"><span>or</span></div>
       <label class="drop" for="files" id="drop">
         <input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.gif,image/*">
-        <span class="drop-title">Paste a screenshot, drop files, or choose them</span>
-        <span class="drop-sub"><kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere on this slide · PNG, JPG, PDF, DOCX, TXT · up to 4</span>
+        <span class="drop-title">Paste, drop or choose a resume</span>
+        <span class="drop-sub"><kbd>Ctrl</kbd> + <kbd>V</kbd> a screenshot · PDF, DOCX, image · max 4</span>
       </label>
       <ul class="thumbs" id="thumbs" aria-label="Attached files"></ul>
       <div class="row-actions">
-        <button type="button" class="btn" id="judge-btn">Have the AI judge it</button>
+        <button type="button" class="btn" id="judge-btn">Score it</button>
         <span class="status" id="judge-status" role="status"></span>
       </div>
     </div>
@@ -175,8 +160,8 @@
 <div class="loading" id="loading" hidden role="alertdialog" aria-modal="true" aria-labelledby="loading-title" aria-describedby="loading-sub">
   <div class="loading-card">
     <div class="loading-band" aria-hidden="true"><canvas id="loading-band"></canvas><div class="sleeper" id="sleeper"></div></div>
-    <h2 id="loading-title"><span class="spin" id="spin" aria-hidden="true">|</span> Reviewing your application</h2>
-    <p id="loading-sub">The AI reads your evidence and scores it against Texas A&amp;M first-year engineering applicants. This usually takes 15 to 30 seconds.</p>
+    <h2 id="loading-title"><span class="spin" id="spin" aria-hidden="true">|</span> Scoring</h2>
+    <p id="loading-sub">Usually 15–30 seconds.</p>
     <p class="loading-time" id="loading-time" aria-live="off">0 s</p>
   </div>
 </div>

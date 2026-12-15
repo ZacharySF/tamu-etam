@@ -265,26 +265,22 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     gpa_from_list, list_hours = listed_gpa(applicant.courses)
     if (gpa_from_list is not None and list_hours >= GPA_MISMATCH_MIN_HOURS
             and abs(gpa_from_list - applicant.cum_gpa) > GPA_MISMATCH):
-        warnings.append(f"Your listed classes compute to a {gpa_from_list:.2f} GPA over {list_hours:g} hours, but you entered "
-                        f"{applicant.cum_gpa:.2f}. The prediction uses the GPA you entered; fix whichever is wrong.")
+        warnings.append(f"Your listed classes give a {gpa_from_list:.2f} GPA over {list_hours:g} h; you entered {applicant.cum_gpa:.2f}.")
     if elig.status == "pending":
-        warnings.append("Odds assume you finish the ETAM courses with a C or better and your GPA ends where you entered it."
-                        if applicant.courses_unknown else
-                        "Odds assume every in-progress course finishes with a C or better and your GPA ends where you entered it.")
+        warnings.append("Assumes you finish the ETAM courses with a C or better." if applicant.courses_unknown
+                        else "Assumes in-progress classes end with a C or better.")
     for code in applicant.choices:
         major = majors[code]
         if code in CHEM_HEAVY and applicant.courses_unknown:
-            warnings.append(f"{code} requires CHEM 119 (or CHEM 107/117) plus CHEM 120: plan them into your schedule.")
+            warnings.append(f"{code} needs CHEM 119 (or 107/117) + CHEM 120: plan them.")
         elif code in CHEM_HEAVY and not _has_chem_8_hours(applicant.courses):
-            warnings.append(f"{code} requires 8 hours of fundamentals of chemistry (CHEM 119 or CHEM 107/117, plus CHEM 120); "
-                            "your course list does not show it. Confirm with your advisor.")
+            warnings.append(f"{code} needs 8 h of chemistry (CHEM 119 or 107/117, + CHEM 120); your list does not show it.")
         if major["campus"] != applicant.campus:
-            warnings.append(f"{code} is on the {major['campus']} campus. Offers are binding: list it only if you will relocate "
-                            "and finish your degree there.")
+            warnings.append(f"{code} is in {major['campus']}; offers are binding.")
         if rates[code].low_data:
-            warnings.append(f"{code} has very few recent applicants; its estimate leans on college-wide averages.")
+            warnings.append(f"{code}: few recent applicants, rough estimate.")
     if applicant.cum_gpa >= 3.75 and auto.status == "no":
-        warnings.append("Your GPA clears 3.75 but automatic entry does not apply: " + " ".join(auto.reasons))
+        warnings.append("3.75+ but no automatic entry: " + " ".join(auto.reasons))
 
     sd_noise = _noise_sd(a)
     pool = gpa_pool(cycle)

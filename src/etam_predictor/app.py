@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from .judge import Judgment, JudgeBackendError, JudgeError, extract_text, image_mime, judge_documents, select_backend
 from .model import Applicant, Prediction, load_data, predict
-from .rules import CREDIT_HOURS, Course, planned_term_gpa, project_gpa
+from .rules import CREDIT_HOURS, MIN_GPA, Course, check_eligibility, planned_term_gpa, project_gpa
 
 MAX_FILES = 4
 MAX_FILE_BYTES = 8 * 1024 * 1024
@@ -123,6 +123,22 @@ def project_gpa_endpoint(body: ProjectIn) -> dict:
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"term_gpa": term_gpa, "term_hours": term_hours, "cum_gpa": cum_gpa}
+
+
+class CoursesIn(BaseModel):
+    courses: list[CourseIn] = Field(max_length=40)
+
+
+@app.post("/api/eligibility")
+def eligibility_endpoint(body: CoursesIn) -> dict:
+    """Per-group course counts for the Classes slide's live counters (GPA rules ignored)."""
+    try:
+        courses = [Course(c.code, c.grade, c.at_tamu, c.hours) for c in body.courses]
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    groups = check_eligibility(courses, MIN_GPA, MIN_GPA).groups
+    return {name: {"done": len(g.done), "pending": len(g.pending), "needed": g.needed, "met": g.met}
+            for name, g in groups.items()}
 
 
 MAX_TYPED_CHARS = 20_000

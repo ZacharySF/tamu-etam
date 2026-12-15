@@ -167,12 +167,10 @@ def check_eligibility(courses: list[Course], cum_gpa: float, term_gpa: float,
                 status.pending.append(_label(option))
         groups[name] = status
         if not status.reachable and not assume_coursework:
-            issues.append(
-                f"Need {REQUIRED_PER_GROUP} {name} courses taken at Texas A&M with a C or better "
-                f"(have {len(status.done)}, in progress {len(status.pending)})."
-            )
+            issues.append(f"Need {REQUIRED_PER_GROUP} {name} classes at TAMU with a C or better "
+                          f"(have {len(status.done)}, {len(status.pending)} in progress).")
     if cum_gpa < MIN_GPA:
-        issues.append(f"Cumulative Texas A&M GPA must be at least {MIN_GPA}.")
+        issues.append(f"Cumulative GPA must be at least {MIN_GPA}.")
     if term_gpa < MIN_GPA:
         issues.append(f"Term GPA must be at least {MIN_GPA}.")
 
@@ -182,9 +180,8 @@ def check_eligibility(courses: list[Course], cum_gpa: float, term_gpa: float,
         status = "eligible"
     else:
         status = "pending"
-        issues.append("Assumes you will finish two math, two science and two engineering ETAM courses at TAMU "
-                      "with a C or better." if assume_coursework else
-                      "Eligibility depends on finishing in-progress courses with a C or better.")
+        issues.append("Assumes the 6 ETAM courses get done with a C or better." if assume_coursework
+                      else "In-progress classes need a C or better.")
     return Eligibility(status, groups, issues)
 
 
@@ -203,22 +200,22 @@ def check_auto_entry(
     if eligibility.status == "ineligible":
         reasons.append("Not ETAM eligible.")
     if cum_gpa < AUTO_ENTRY_GPA and not national_merit:
-        reasons.append(f"Cumulative GPA below {AUTO_ENTRY_GPA} and not a National Merit Scholar.")
+        reasons.append(f"GPA under {AUTO_ENTRY_GPA} and not National Merit.")
     if not full_time:
-        reasons.append("A semester below full-time status forfeits automatic entry.")
+        reasons.append("A part-time semester forfeits it.")
     if honor_violation:
-        reasons.append("An honor code violation forfeits automatic entry.")
+        reasons.append("An honor code violation forfeits it.")
     if incomplete:
-        reasons.append("A temporary grade of I (incomplete) forfeits automatic entry.")
+        reasons.append("An incomplete (I) grade forfeits it.")
     if start_math == "151+" and semester != 2:
-        reasons.append("Students who started in MATH 151 or higher are auto-entry eligible only in their 2nd semester.")
+        reasons.append("MATH 151+ starters get it only in semester 2.")
     elif start_math == "150" and semester != 3:
-        reasons.append("Students who started in MATH 150 are auto-entry eligible only in their 3rd semester.")
+        reasons.append("MATH 150 starters get it only in semester 3.")
     elif start_math not in ("151+", "150"):
-        reasons.append("Published rules only define auto-entry timing for MATH 150 and MATH 151+ starters; ask your advisor.")
+        reasons.append("Rules don't cover starting below MATH 150; ask your advisor.")
 
     if reasons:
         return AutoEntry("no", reasons)
     if eligibility.status == "pending":
-        return AutoEntry("pending", ["Qualifies once in-progress courses finish with a C or better and GPA stays at or above 3.75."])
-    return AutoEntry("qualifies", ["Meets every published automatic-entry requirement: placed in 1st-choice major."])
+        return AutoEntry("pending", ["Yes, if in-progress classes pass and GPA stays 3.75+."])
+    return AutoEntry("qualifies", ["Yes: placed in your 1st choice."])
