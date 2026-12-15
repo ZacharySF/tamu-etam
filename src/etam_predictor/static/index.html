@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ETAM Placement Predictor · Texas A&amp;M Engineering</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ETAM Placement Predictor</h1>
+    <p class="sub">Your odds of entering each Texas A&amp;M engineering major through Entry to a Major, based on the published rules and official placement results.</p>
+    <label class="cycle">Application cycle
+      <select id="cycle"></select>
+    </label>
+    <p class="cycle-note" id="cycle-note"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <h2>1. Your record</h2>
+    <div class="grid">
+      <label>Cumulative TAMU GPA <small>expected at the end of your application semester</small>
+        <input id="cum_gpa" type="number" min="0" max="4" step="0.01" value="3.40" required>
+      </label>
+      <label>Term GPA <small>application semester</small>
+        <input id="term_gpa" type="number" min="0" max="4" step="0.01" value="3.40" required>
+      </label>
+      <label>Semester you apply in
+        <select id="semester">
+          <option value="2">2nd semester</option>
+          <option value="3">3rd semester</option>
+          <option value="4">4th semester (last chance)</option>
+        </select>
+      </label>
+      <label>First math course at TAMU
+        <select id="start_math">
+          <option value="151+">MATH 151 or higher</option>
+          <option value="150">MATH 150</option>
+          <option value="other">Below MATH 150</option>
+        </select>
+      </label>
+      <label>Current campus
+        <select id="campus">
+          <option>College Station</option>
+          <option>Galveston</option>
+          <option>McAllen</option>
+        </select>
+      </label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="full_time" checked> Full-time (and earned full-time credit) every long semester</label>
+      <label><input type="checkbox" id="national_merit"> National Merit Semifinalist/Finalist</label>
+      <label><input type="checkbox" id="honor_violation"> Honor code violation on record</label>
+      <label><input type="checkbox" id="incomplete"> Temporary grade of I (incomplete)</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Classes</h2>
+    <p class="hint">List what you have taken or are taking. AP/dual credit does not count toward the ETAM course requirements, so mark it "not at TAMU". Use IP for in-progress classes.</p>
+    <div class="quick" id="quick-add"></div>
+    <table class="courses">
+      <thead><tr><th>Course</th><th>Grade</th><th>Taken at TAMU</th><th></th></tr></thead>
+      <tbody id="course-rows"></tbody>
+    </table>
+    <button type="button" class="ghost" id="add-course">+ Add class</button>
+  </section>
+
+  <section class="card">
+    <h2>3. Ranked majors</h2>
+    <p class="hint">Rank 3 to 5 majors. Offers are binding and there is no appeal, so list only majors you would accept.</p>
+    <ol class="choices" id="choices"></ol>
+  </section>
+
+  <section class="card">
+    <h2>4. Resume or portfolio <span class="opt">optional</span></h2>
+    <p class="hint">An AI reviewer scores the evidence the ETAM essays would draw on: projects, leadership, work, awards and interest in each major. It does not write essays. TAMU treats AI-written ETAM essays as an Honor Code matter. Without an upload, your application is assumed average and you get a range.</p>
+    <div class="upload">
+      <input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md">
+      <button type="button" id="judge-btn">Have the AI judge it</button>
+      <span class="status" id="judge-status"></span>
+    </div>
+    <div id="judgment" hidden></div>
+  </section>
+
+  <div class="actions">
+    <button type="button" id="predict-btn" class="primary">Predict my placement</button>
+    <span class="status" id="predict-status"></span>
+  </div>
+
+  <section class="card results" id="results" hidden></section>
+
+  <footer id="sources"></footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

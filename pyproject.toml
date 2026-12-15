@@ -1,7 +1,7 @@
 [project]
 name = "etam-predictor"
 version = "0.1.0"
-description = "Add your description here"
+description = "Texas A&M Engineering Entry to a Major (ETAM) placement predictor with AI resume review"
 readme = "README.md"
 authors = [
     { name = "Zachary Stubbs", email = "zachary.sf.stubbs@gmail.com" }

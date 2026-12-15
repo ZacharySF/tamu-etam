@@ -1,0 +1,117 @@
+from dataclasses import asdict
+from importlib.resources import files
+from typing import Literal
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from .judge import Judgment, JudgeBackendError, JudgeError, extract_text, judge_documents, select_backend
+from .model import Applicant, Prediction, load_data, predict
+from .rules import Course
+
+MAX_FILES = 4
+MAX_FILE_BYTES = 8 * 1024 * 1024
+
+app = FastAPI(title="ETAM Placement Predictor")
+
+
+class CourseIn(BaseModel):
+    code: str = Field(max_length=12)
+    grade: Literal["A", "B", "C", "D", "F", "S", "U", "I", "Q", "W", "IP"]
+    at_tamu: bool = True
+
+
+class JudgmentIn(BaseModel):
+    overall: int = Field(ge=0, le=100)
+    major_fit: dict[str, int] = {}
+
+
+class PredictIn(BaseModel):
+    cycle: str | None = None
+    cum_gpa: float = Field(ge=0, le=4)
+    term_gpa: float = Field(ge=0, le=4)
+    semester: int = Field(ge=2, le=4)
+    start_math: Literal["151+", "150", "other"]
+    national_merit: bool = False
+    full_time: bool = True
+    honor_violation: bool = False
+    incomplete: bool = False
+    campus: Literal["College Station", "Galveston", "McAllen"] = "College Station"
+    courses: list[CourseIn] = Field(max_length=40)
+    choices: list[str]
+    judgment: JudgmentIn | None = None
+
+
+def _serialize(pred: Prediction) -> dict:
+    out = asdict(pred)
+    out["eligibility"]["groups"] = {
+        name: {"done": g.done, "pending": g.pending, "needed": g.needed, "met": g.met}
+        for name, g in pred.eligibility.groups.items()
+    }
+    return out
+
+
+@app.get("/api/meta")
+def meta() -> dict:
+    data = load_data()
+    return {
+        "majors": data["majors"],
+        "cycles": {k: {"label": v["label"], "classes": v["classes"]} for k, v in data["cycles"].items()},
+        "default_cycle": data["default_cycle"],
+        "sources": data["sources"],
+        "retrieved": data["retrieved"],
+        "judge_available": select_backend() is not None,
+    }
+
+
+@app.post("/api/predict")
+def predict_endpoint(body: PredictIn) -> dict:
+    data = load_data()
+    cycle = body.cycle or data["default_cycle"]
+    if cycle not in data["cycles"]:
+        raise HTTPException(422, f"Unknown cycle {cycle!r}")
+    try:
+        courses = [Course(c.code, c.grade, c.at_tamu) for c in body.courses]
+        judgment = Judgment(body.judgment.overall, body.judgment.major_fit) if body.judgment else None
+        applicant = Applicant(
+            cum_gpa=body.cum_gpa, term_gpa=body.term_gpa, courses=courses, choices=body.choices,
+            semester=body.semester, start_math=body.start_math, national_merit=body.national_merit,
+            full_time=body.full_time, honor_violation=body.honor_violation, incomplete=body.incomplete,
+            campus=body.campus, judgment=judgment,
+        )
+        return _serialize(predict(applicant, cycle))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/judge")
+def judge_endpoint(files_in: list[UploadFile] = File(alias="files"), majors: str = Form()) -> dict:
+    known = load_data()["majors"]
+    codes = [m.strip() for m in majors.split(",") if m.strip()]
+    if not codes or any(c not in known for c in codes):
+        raise HTTPException(422, "majors must be a comma-separated list of known major codes")
+    if not 1 <= len(files_in) <= MAX_FILES:
+        raise HTTPException(422, f"Upload 1 to {MAX_FILES} files")
+    uploads = []
+    for f in files_in:
+        content = f.file.read(MAX_FILE_BYTES + 1)
+        if len(content) > MAX_FILE_BYTES:
+            raise HTTPException(413, f"{f.filename} is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB")
+        uploads.append((f.filename or "upload", content))
+
+    backend = select_backend()
+    if backend is None:
+        raise HTTPException(503, "No AI judge configured: set ANTHROPIC_API_KEY or log in to the claude CLI.")
+    try:
+        documents = [(name, extract_text(name, content)) for name, content in uploads]
+        judgment = judge_documents(documents, {c: f"{known[c]['name']} ({known[c]['campus']})" for c in codes}, backend)
+    except JudgeBackendError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    except JudgeError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"judgment": asdict(judgment), "backend": backend.name,
+            "characters_read": {name: len(text) for name, text in documents}}
+
+
+app.mount("/", StaticFiles(directory=str(files("etam_predictor").joinpath("static")), html=True), name="static")

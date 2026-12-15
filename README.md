@@ -1,0 +1,61 @@
+# ETAM Placement Predictor
+
+Estimates a Texas A&M General Engineering student's odds of placement in each ranked major through
+Entry to a Major (ETAM). Inputs: GPA, classes, ranked majors (3–5), and an optional resume/portfolio
+that an AI reviewer scores in place of the essays. Unofficial; not affiliated with Texas A&M.
+
+## Run
+
+```sh
+uv sync
+uv run etam-predictor          # http://127.0.0.1:8000  (HOST / PORT env vars override)
+uv run pytest
+```
+
+## AI judge
+
+The judge reads PDF, DOCX, TXT or MD uploads (text only; scanned PDFs lose content) and scores six
+evidence dimensions plus fit per ranked major. It never writes essays: TAMU treats AI-written ETAM
+essays as an Honor Code matter.
+
+Backend selection (`judge.select_backend`):
+
+| Setting | Effect |
+|---|---|
+| `ANTHROPIC_API_KEY` | Anthropic Messages API (preferred when set) |
+| logged-in `claude` CLI on `PATH` | `claude -p`, run in an empty temp directory |
+| `ETAM_JUDGE_BACKEND=anthropic\|claude-cli` | force one backend |
+| `ETAM_JUDGE_MODEL` | model id (API default `claude-sonnet-4-5`) |
+
+Without a backend the predictor still works; the application is assumed average and the first-choice
+estimate is shown as a range.
+
+## How the estimate works
+
+1. **Eligibility and automatic entry** (`rules.py`) implement the published Class of 2029/2030
+   rules: two engineering, two science, two math courses at TAMU with C or better; 2.0 cumulative and
+   term GPA; automatic entry to the 1st choice at 3.75+ cumulative (or National Merit), full-time
+   every long semester, no honor violation, no incomplete, and only in semester 2 (MATH 151+ starters)
+   or semester 3 (MATH 150 starters).
+2. **Holistic review** (`model.py`) is calibrated to official ETAM outcome tables. For each major,
+   the 1st-choice rate is holistic 1st-choice placements ÷ non-auto 1st-choice applicants; the
+   lower-choice rate comes from 2nd/3rd+ choice placements against estimated demand. A latent score
+   (GPA weighted most, then application strength, plus noise and year-to-year cutoff movement) is run
+   through the ranked choices by Monte Carlo.
+3. Cycles: `spring-2027` blends Spring 2026 (75%) and Spring 2025 (25%); `fall-2026` uses Fall 2025,
+   smoothed toward spring rates.
+
+Every modelling constant (GPA pool, weights, cutoff movement, rate ceiling, key courses per major)
+lives in `src/etam_predictor/data/etam_outcomes.json` under `model_assumptions`. TAMU does not publish
+holistic-review weights, so these are assumptions, not policy.
+
+## Updating for a new cycle
+
+1. Add the new outcome table under `outcomes` (columns: eligible 1st choice, auto entry, holistic
+   1st, holistic 2nd, holistic 3rd+) and its totals under `published_totals`; the test suite checks
+   they match.
+2. Point a cycle's `references` at it and set `default_cycle`.
+3. Re-check the class requirements pages for rule changes (3.75 threshold, course lists, semester rules).
+
+Sources: [ETAM process](https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/index.html),
+[placement outcomes](https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/placement.html).

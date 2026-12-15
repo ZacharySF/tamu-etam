@@ -1,0 +1,56 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from etam_predictor import app as app_module
+
+client = TestClient(app_module.app)
+
+COURSES = [
+    {"code": "ENGR 102", "grade": "A"}, {"code": "ENGR 216", "grade": "A"},
+    {"code": "CHEM 119", "grade": "A"}, {"code": "PHYS 206", "grade": "A"},
+    {"code": "MATH 151", "grade": "A"}, {"code": "MATH 152", "grade": "B"},
+]
+
+
+def body(**overrides):
+    b = dict(cycle="spring-2027", cum_gpa=3.3, term_gpa=3.3, semester=2, start_math="151+",
+             courses=COURSES, choices=["CPSC-CS", "CPEN", "ELEN"])
+    b.update(overrides)
+    return b
+
+
+def test_meta_lists_majors_and_cycles():
+    meta = client.get("/api/meta").json()
+    assert "CPSC-CS" in meta["majors"]
+    assert meta["default_cycle"] in meta["cycles"]
+
+
+def test_predict_returns_ranked_choice_odds():
+    res = client.post("/api/predict", json=body())
+    assert res.status_code == 200
+    data = res.json()
+    assert [c["code"] for c in data["choices"]] == ["CPSC-CS", "CPEN", "ELEN"]
+    assert data["eligibility"]["status"] == "eligible"
+
+
+def test_predict_rejects_too_few_choices():
+    assert client.post("/api/predict", json=body(choices=["CPEN", "ELEN"])).status_code == 422
+
+
+def test_predict_rejects_out_of_range_gpa():
+    assert client.post("/api/predict", json=body(cum_gpa=4.5)).status_code == 422
+
+
+def test_judge_without_configured_backend_is_unavailable(monkeypatch):
+    monkeypatch.setattr(app_module, "select_backend", lambda: None)
+    res = client.post("/api/judge", data={"majors": "MEEN,AERO,INEN"},
+                      files=[("files", ("resume.txt", b"Robotics club captain", "text/plain"))])
+    assert res.status_code == 503
+
+
+def test_judge_rejects_oversized_upload(monkeypatch):
+    monkeypatch.setattr(app_module, "select_backend", lambda: object())
+    big = b"x" * (app_module.MAX_FILE_BYTES + 1)
+    res = client.post("/api/judge", data={"majors": "MEEN,AERO,INEN"},
+                      files=[("files", ("resume.txt", big, "text/plain"))])
+    assert res.status_code == 413

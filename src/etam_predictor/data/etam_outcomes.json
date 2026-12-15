@@ -1,0 +1,124 @@
+{
+  "retrieved": "2026-12-15",
+  "sources": [
+    {"label": "ETAM Summary Spring 2026 (applied Spring 2026, entered Fall 2026)", "url": "https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM_Summary_SP26.pdf"},
+    {"label": "ETAM Summary Calendar Year 2025 (Spring 2025 + Fall 2025 cycles)", "url": "https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM-Summary-CY25-28Jan2026.pdf"},
+    {"label": "General Engineering Class of 2029 requirements", "url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2029.html"},
+    {"label": "General Engineering Class of 2030 requirements", "url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html"},
+    {"label": "ETAM application process and guidelines", "url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/application-preview.html"}
+  ],
+  "majors": {
+    "AERO":    {"name": "Aerospace Engineering", "campus": "College Station", "family": "mechanical"},
+    "AREN":    {"name": "Architectural Engineering", "campus": "College Station", "family": "mechanical"},
+    "BAEN":    {"name": "Biological & Agricultural Engineering", "campus": "College Station", "family": "mechanical"},
+    "BMEN":    {"name": "Biomedical Engineering", "campus": "College Station", "family": "chemical"},
+    "CHEN":    {"name": "Chemical Engineering", "campus": "College Station", "family": "chemical"},
+    "CVEN":    {"name": "Civil Engineering", "campus": "College Station", "family": "mechanical"},
+    "CPEN":    {"name": "Computer Engineering", "campus": "College Station", "family": "electrical"},
+    "CPSC-CS": {"name": "Computer Science", "campus": "College Station", "family": "computing"},
+    "CPSC-GV": {"name": "Computer Science", "campus": "Galveston", "family": "computing"},
+    "DAEN":    {"name": "Data Engineering", "campus": "College Station", "family": "computing"},
+    "ELEN":    {"name": "Electrical Engineering", "campus": "College Station", "family": "electrical"},
+    "ESET":    {"name": "Electronic Systems Engineering Technology", "campus": "College Station", "family": "electrical"},
+    "EVEN":    {"name": "Environmental Engineering", "campus": "College Station", "family": "mechanical"},
+    "IDIS-CS": {"name": "Industrial Distribution", "campus": "College Station", "family": "industrial"},
+    "IDIS-FW": {"name": "Industrial Distribution", "campus": "Fort Worth", "family": "industrial"},
+    "INEN":    {"name": "Industrial Engineering", "campus": "College Station", "family": "industrial"},
+    "ITDE-CS": {"name": "Interdisciplinary Engineering", "campus": "College Station", "family": "industrial"},
+    "ITDE-GV": {"name": "Interdisciplinary Engineering", "campus": "Galveston", "family": "industrial"},
+    "ITDE-MC": {"name": "Interdisciplinary Engineering", "campus": "McAllen", "family": "industrial"},
+    "MMET":    {"name": "Manufacturing & Mechanical Engineering Technology", "campus": "College Station", "family": "mechanical"},
+    "MSEN":    {"name": "Materials Science & Engineering", "campus": "College Station", "family": "chemical"},
+    "MEEN":    {"name": "Mechanical Engineering", "campus": "College Station", "family": "mechanical"},
+    "MXET-CS": {"name": "Multidisciplinary Engineering Technology", "campus": "College Station", "family": "electrical"},
+    "MXET-GV": {"name": "Multidisciplinary Engineering Technology", "campus": "Galveston", "family": "electrical"},
+    "MXET-MC": {"name": "Multidisciplinary Engineering Technology", "campus": "McAllen", "family": "electrical"},
+    "NUEN":    {"name": "Nuclear Engineering", "campus": "College Station", "family": "mechanical"},
+    "OCEN-CS": {"name": "Ocean Engineering", "campus": "College Station", "family": "mechanical"},
+    "OCEN-GV": {"name": "Ocean Engineering", "campus": "Galveston", "family": "mechanical"},
+    "PETE":    {"name": "Petroleum Engineering", "campus": "College Station", "family": "mechanical"}
+  },
+  "outcome_columns": ["eligible_first_choice", "auto_entry", "holistic_first", "holistic_second", "holistic_third_plus"],
+  "published_totals": {
+    "SP26": [3130, 928, 1354, 420, 348],
+    "SP25": [3146, 1092, 1382, 295, 313],
+    "FA25": [728, 44, 397, 103, 152]
+  },
+  "outcomes": {
+    "SP26": {
+      "AERO": [279, 93, 79, 5, 0], "AREN": [33, 2, 24, 11, 9], "BAEN": [12, 3, 9, 6, 9],
+      "BMEN": [109, 28, 68, 8, 4], "CHEN": [250, 83, 109, 5, 0], "CVEN": [233, 31, 134, 36, 3],
+      "CPEN": [165, 59, 97, 44, 0], "CPSC-CS": [221, 86, 135, 13, 60], "CPSC-GV": [3, 0, 3, 0, 0],
+      "DAEN": [21, 3, 15, 5, 6], "ELEN": [563, 204, 152, 0, 0], "ESET": [20, 1, 16, 42, 21],
+      "EVEN": [15, 2, 12, 10, 10], "IDIS-CS": [74, 5, 69, 19, 63], "IDIS-FW": [1, 0, 1, 0, 0],
+      "INEN": [140, 13, 105, 56, 38], "ITDE-CS": [11, 2, 6, 6, 2], "ITDE-GV": [0, 0, 0, 0, 0],
+      "ITDE-MC": [0, 0, 0, 0, 0], "MMET": [33, 4, 22, 28, 43], "MSEN": [47, 10, 30, 31, 3],
+      "MEEN": [682, 266, 115, 1, 0], "MXET-CS": [38, 1, 36, 34, 34], "MXET-GV": [0, 0, 0, 0, 0],
+      "MXET-MC": [3, 0, 3, 1, 3], "NUEN": [97, 23, 43, 15, 8], "OCEN-CS": [12, 2, 10, 5, 18],
+      "OCEN-GV": [0, 0, 0, 0, 1], "PETE": [68, 7, 61, 39, 13]
+    },
+    "SP25": {
+      "AERO": [262, 107, 67, 11, 0], "AREN": [32, 4, 21, 12, 11], "BAEN": [13, 1, 12, 4, 7],
+      "BMEN": [143, 51, 65, 1, 2], "CHEN": [250, 97, 100, 3, 2], "CVEN": [193, 31, 107, 34, 15],
+      "CPEN": [262, 101, 113, 0, 0], "CPSC-CS": [357, 188, 164, 17, 8], "CPSC-GV": [2, 0, 2, 0, 1],
+      "DAEN": [23, 1, 15, 5, 14], "ELEN": [387, 128, 238, 0, 0], "ESET": [24, 1, 19, 18, 42],
+      "EVEN": [21, 4, 13, 9, 4], "IDIS-CS": [79, 5, 73, 21, 38], "IDIS-FW": [0, 0, 0, 0, 0],
+      "INEN": [113, 21, 65, 30, 9], "ITDE-CS": [23, 8, 8, 5, 2], "ITDE-GV": [0, 0, 0, 0, 0],
+      "ITDE-MC": [0, 0, 0, 0, 0], "MMET": [31, 1, 16, 29, 38], "MSEN": [38, 11, 26, 22, 17],
+      "MEEN": [709, 297, 118, 1, 0], "MXET-CS": [26, 4, 22, 26, 58], "MXET-GV": [0, 0, 0, 0, 0],
+      "MXET-MC": [1, 0, 1, 0, 3], "NUEN": [76, 25, 42, 9, 2], "OCEN-CS": [12, 1, 11, 12, 16],
+      "OCEN-GV": [2, 0, 2, 0, 1], "PETE": [67, 5, 62, 26, 23]
+    },
+    "FA25": {
+      "AERO": [56, 1, 16, 7, 1], "AREN": [15, 0, 10, 1, 5], "BAEN": [8, 1, 7, 2, 5],
+      "BMEN": [31, 3, 18, 0, 0], "CHEN": [42, 4, 19, 1, 1], "CVEN": [73, 2, 45, 9, 7],
+      "CPEN": [20, 1, 9, 0, 0], "CPSC-CS": [27, 2, 20, 2, 6], "CPSC-GV": [0, 0, 0, 0, 0],
+      "DAEN": [11, 1, 6, 1, 2], "ELEN": [89, 4, 42, 0, 0], "ESET": [11, 0, 8, 11, 15],
+      "EVEN": [3, 0, 3, 3, 2], "IDIS-CS": [46, 1, 44, 8, 34], "IDIS-FW": [0, 0, 0, 0, 0],
+      "INEN": [44, 2, 23, 10, 13], "ITDE-CS": [8, 0, 2, 0, 0], "ITDE-GV": [0, 0, 0, 0, 0],
+      "ITDE-MC": [0, 0, 0, 0, 0], "MMET": [22, 0, 19, 10, 18], "MSEN": [20, 1, 13, 10, 0],
+      "MEEN": [119, 18, 20, 0, 0], "MXET-CS": [20, 0, 20, 10, 17], "MXET-GV": [0, 0, 0, 0, 0],
+      "MXET-MC": [4, 0, 4, 0, 0], "NUEN": [25, 1, 17, 7, 7], "OCEN-CS": [6, 0, 6, 2, 2],
+      "OCEN-GV": [6, 0, 6, 0, 2], "PETE": [22, 2, 20, 9, 15]
+    }
+  },
+  "cycles": {
+    "spring-2027": {
+      "label": "Spring 2027 cycle (apply March-April 2027, decisions July 2027)",
+      "classes": "Class of 2030 (2nd semester), Class of 2029 (4th semester)",
+      "references": {"SP26": 0.75, "SP25": 0.25},
+      "smoothing": 2
+    },
+    "fall-2026": {
+      "label": "Fall 2026 cycle (applied Oct 30-Dec 3 2026, decisions Jan 6-14 2027)",
+      "classes": "Class of 2029 (3rd semester), spring-start Class of 2029 (2nd semester)",
+      "references": {"FA25": 1.0},
+      "smoothing": 8,
+      "prior_cycle": "spring-2027"
+    }
+  },
+  "default_cycle": "spring-2027",
+  "model_assumptions": {
+    "note": "TAMU does not publish holistic-review weights or GPA distributions. These values are modelling assumptions, not published policy.",
+    "holistic_gpa_pool": {"mean": 3.30, "sd": 0.40, "min": 2.0, "max": 3.75},
+    "weight_gpa": 0.80,
+    "weight_application": 0.35,
+    "relevant_course_blend": 0.25,
+    "shared_noise_fraction": 0.5,
+    "lower_choice_listing_factor": 1.5,
+    "application_score_sd": 20,
+    "simulations": 20000,
+    "seed": 2027,
+    "rate_ceiling": 0.95,
+    "rate_ceiling_note": "No holistic rate is treated as certain: capacity shifts year to year and applicants self-select (weaker students may avoid listing a major first).",
+    "cutoff_shift_sd": 0.4,
+    "cutoff_shift_note": "Year-to-year movement of a major's holistic cutoff, in score SD units. Observed: ELEN 92% to 42% and CPEN 70% to 92% (SP25 to SP26); MEEN and CPSC stable.",
+    "relevant_courses": {
+      "mechanical": ["PHYS 206", "ENGR 216", "PHYS 216", "MATH 151", "MATH 152", "MATH 251", "MATH 253"],
+      "electrical": ["PHYS 207", "ENGR 102", "ENGR 217", "PHYS 217", "MATH 152", "CSCE 120", "CSCE 121"],
+      "computing": ["ENGR 102", "CSCE 120", "CSCE 121", "CSCE 222", "MATH 151", "MATH 152", "MATH 304"],
+      "chemical": ["CHEM 107", "CHEM 119", "CHEM 120", "MATH 151", "MATH 152", "PHYS 206"],
+      "industrial": ["ENGR 102", "MATH 151", "MATH 152", "PHYS 206", "STAT 211"]
+    }
+  }
+}
