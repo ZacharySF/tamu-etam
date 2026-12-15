@@ -43,6 +43,7 @@ class PredictIn(BaseModel):
     choices: list[str]
     judgment: JudgmentIn | None = None
     cohort_growth: float | None = None
+    courses_unknown: bool = False
 
 
 def _serialize(pred: Prediction) -> dict:
@@ -84,7 +85,7 @@ def predict_endpoint(body: PredictIn) -> dict:
             cum_gpa=body.cum_gpa, term_gpa=body.term_gpa, courses=courses, choices=body.choices,
             semester=body.semester, start_math=body.start_math, national_merit=body.national_merit,
             full_time=body.full_time, honor_violation=body.honor_violation, incomplete=body.incomplete,
-            campus=body.campus, judgment=judgment,
+            campus=body.campus, judgment=judgment, courses_unknown=body.courses_unknown,
         )
         return _serialize(predict(applicant, cycle, body.cohort_growth))
     except ValueError as exc:

@@ -108,6 +108,7 @@ class Applicant:
     incomplete: bool = False
     campus: str = "College Station"
     judgment: Judgment | None = None
+    courses_unknown: bool = False  # classes not chosen yet: assume ETAM courses, use GPA guess only
 
 
 @dataclass
@@ -153,6 +154,30 @@ def _validate(applicant: Applicant, majors: dict) -> None:
         raise ValueError("ETAM applications are only possible in semesters 2-4.")
 
 
+@cache
+def gpa_pool(cycle: str) -> dict:
+    """GPA distribution of eligible applicants, pinned to the published automatic-entry share."""
+    data = load_data()
+    cfg = data["cycles"][cycle]
+    source = data["cycles"][cfg.get("gpa_pool_from", cycle)]
+    totals = data["published_totals"]
+    auto = sum(w * totals[ref][1] for ref, w in source["references"].items())
+    elig = sum(w * totals[ref][0] for ref, w in source["references"].items())
+    share = auto / elig
+    p = data["model_assumptions"]["holistic_gpa_pool"]
+    sd, low, cut = p["sd"], p["min"], p["auto_gpa"]
+
+    def above_cut(mean: float) -> float:
+        d = NormalDist(mean, sd)
+        return (1 - d.cdf(cut)) / (1 - d.cdf(low))
+
+    lo_m, hi_m = 1.0, 5.0  # above_cut rises with the mean
+    for _ in range(60):
+        mid = (lo_m + hi_m) / 2
+        lo_m, hi_m = (mid, hi_m) if above_cut(mid) < share else (lo_m, mid)
+    return {"mean": (lo_m + hi_m) / 2, "sd": sd, "min": low, "max": cfg.get("gpa_pool_max", cut), "auto_share": share}
+
+
 def _gpa_z(gpa: float, pool: dict) -> float:
     dist = NormalDist(pool["mean"], pool["sd"])
     lo, hi = dist.cdf(pool["min"]), dist.cdf(pool["max"])
@@ -160,7 +185,25 @@ def _gpa_z(gpa: float, pool: dict) -> float:
     return N.inv_cdf(_clamp(pct, 0.001, 0.999))
 
 
+def _noise_sd(a: dict) -> float:
+    return sqrt(1 - a["weight_gpa"] ** 2 - a["weight_application"] ** 2)
+
+
+def _threshold(rate: float, a: dict) -> float:
+    # Pool scores have variance 1 + cutoff_shift^2, so scale the cutoff to keep the
+    # pool-average placement rate equal to the published rate.
+    return sqrt(1 + a["cutoff_shift_sd"] ** 2) * N.inv_cdf(1 - rate)
+
+
+def holistic_first_probability(z_gpa: float, z_app: float, rate: float) -> float:
+    a = load_data()["model_assumptions"]
+    mean = a["weight_gpa"] * z_gpa + a["weight_application"] * z_app
+    return N.cdf((mean - _threshold(rate, a)) / sqrt(_noise_sd(a) ** 2 + a["cutoff_shift_sd"] ** 2))
+
+
 def _effective_gpa(applicant: Applicant, family: str, assumptions: dict) -> float:
+    if applicant.courses_unknown:
+        return applicant.cum_gpa
     relevant = set(assumptions["relevant_courses"][family])
     key_gpa, _ = listed_gpa([c for c in applicant.courses if c.code in relevant])
     if key_gpa is None:
@@ -187,7 +230,8 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     a = data["model_assumptions"]
     rates = holistic_rates(cycle, growth)
 
-    elig = check_eligibility(applicant.courses, applicant.cum_gpa, applicant.term_gpa)
+    elig = check_eligibility(applicant.courses, applicant.cum_gpa, applicant.term_gpa,
+                             assume_coursework=applicant.courses_unknown)
     auto = check_auto_entry(
         elig, cum_gpa=applicant.cum_gpa, national_merit=applicant.national_merit,
         full_time=applicant.full_time, honor_violation=applicant.honor_violation,
@@ -201,10 +245,14 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
         warnings.append(f"Your listed classes compute to a {gpa_from_list:.2f} GPA over {list_hours:g} hours, but you entered "
                         f"{applicant.cum_gpa:.2f}. The prediction uses the GPA you entered; fix whichever is wrong.")
     if elig.status == "pending":
-        warnings.append("Odds assume every in-progress course finishes with a C or better and your GPA ends where you entered it.")
+        warnings.append("Odds assume you finish the ETAM courses with a C or better and your GPA ends where you entered it."
+                        if applicant.courses_unknown else
+                        "Odds assume every in-progress course finishes with a C or better and your GPA ends where you entered it.")
     for code in applicant.choices:
         major = majors[code]
-        if code in CHEM_HEAVY and not _has_chem_8_hours(applicant.courses):
+        if code in CHEM_HEAVY and applicant.courses_unknown:
+            warnings.append(f"{code} requires CHEM 119 (or CHEM 107/117) plus CHEM 120: plan them into your schedule.")
+        elif code in CHEM_HEAVY and not _has_chem_8_hours(applicant.courses):
             warnings.append(f"{code} requires 8 hours of fundamentals of chemistry (CHEM 119 or CHEM 107/117, plus CHEM 120); "
                             "your course list does not show it. Confirm with your advisor.")
         if major["campus"] != applicant.campus:
@@ -215,18 +263,20 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     if applicant.cum_gpa >= 3.75 and auto.status == "no":
         warnings.append("Your GPA clears 3.75 but automatic entry does not apply: " + " ".join(auto.reasons))
 
-    sd_noise = sqrt(1 - a["weight_gpa"] ** 2 - a["weight_application"] ** 2)
+    sd_noise = _noise_sd(a)
+    pool = gpa_pool(cycle)
     eff = {code: _effective_gpa(applicant, majors[code]["family"], a) for code in applicant.choices}
 
     def mu(code: str, z_app: float) -> float:
-        return a["weight_gpa"] * _gpa_z(eff[code], a["holistic_gpa_pool"]) + a["weight_application"] * z_app
+        return a["weight_gpa"] * _gpa_z(eff[code], pool) + a["weight_application"] * z_app
 
     def z_app(code: str) -> float:
         j = applicant.judgment
         if j is None:
             return 0.0
-        score = 0.5 * j.overall + 0.5 * j.major_fit.get(code, j.overall)
-        return _clamp((score - 50) / a["application_score_sd"], -2.5, 2.5)
+        share = a["application_fit_share"]
+        score = (1 - share) * j.overall + share * j.major_fit.get(code, j.overall)
+        return _clamp((score - 50) / a["application_score_sd"], -2.0, 2.0)
 
     probs = [0.0] * len(applicant.choices)
     first_range: tuple[float, float] | None = None
@@ -235,7 +285,7 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     elif auto.status in ("qualifies", "pending"):
         probs[0], unresolved = 1.0, 0.0
     else:
-        thresholds = [N.inv_cdf(1 - (rates[c].first if i == 0 else rates[c].lower))
+        thresholds = [_threshold(rates[c].first if i == 0 else rates[c].lower, a)
                       for i, c in enumerate(applicant.choices)]
         means = [mu(c, z_app(c)) for c in applicant.choices]
         rng = random.Random(a["seed"])
@@ -255,8 +305,8 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
         unresolved = 1 - sum(probs)
         if applicant.judgment is None:
             top = applicant.choices[0]
-            total_sd = sqrt(sd_noise ** 2 + cutoff_sd ** 2)
-            low, high = (N.cdf((mu(top, z) - thresholds[0]) / total_sd) for z in (-1.0, 1.0))
+            z_gpa = _gpa_z(eff[top], pool)
+            low, high = (holistic_first_probability(z_gpa, z, rates[top].first) for z in (-1.0, 1.0))
             first_range = (low, high)
 
     results = [
@@ -272,8 +322,9 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
         "Recent trend: the spring ETAM pool is flat (3,037 to 3,130, 2023-2026) but the automatic-entry share fell "
         "from 39% to 30%, so more applicants compete in holistic review. Majors that placed nearly everyone may "
         "have spare seats, so growth may overstate their tightening.",
-        "TAMU does not publish holistic-review weights. GPA is weighted most, then application strength; "
-        "the GPA spread of non-auto applicants is an assumption.",
+        "TAMU does not publish holistic-review weights. GPA is weighted most, then application strength. Applicant GPAs "
+        f"are modelled as Normal(mean {pool['mean']:.2f}, sd {pool['sd']}), pinned so {pool['auto_share']:.0%} reach 3.75, "
+        "matching the published automatic-entry share.",
         f"Major-weighted GPA = {1 - a['relevant_course_blend']:.0%} cumulative GPA + {a['relevant_course_blend']:.0%} your "
         "hours-weighted average grade in that major's key courses (e.g. PHYS 206 and MATH for MEEN), using catalog credit hours.",
         f"Outside automatic entry nothing is treated as certain: cutoffs move between cycles (ELEN's placement rate fell "

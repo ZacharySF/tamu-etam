@@ -84,3 +84,12 @@ def test_auto_backend_prefers_api_key_then_omp_then_claude(monkeypatch):
     assert judge.select_backend().name == "anthropic"
     monkeypatch.setenv("ETAM_JUDGE_BACKEND", "claude-cli")
     assert judge.select_backend().name == "claude-cli"
+
+
+def test_overall_is_derived_from_dimension_scores_not_the_models_headline():
+    dims = {k: {"score": 5, "evidence": "typical"} for k in
+            ["engineering_projects", "leadership", "work_experience", "awards_scholarships",
+             "technical_skills", "major_involvement"]}
+    import json as _json
+    j = parse_judgment(_json.dumps({"overall": 95, "major_fit": {}, "dimensions": dims}), MAJORS)
+    assert j.overall == 50

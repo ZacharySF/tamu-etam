@@ -47,6 +47,13 @@ estimate is shown as a range.
    courses count as 3 unless entered). The major-weighted GPA is 75% entered cumulative GPA + 25% the
    hours-weighted grade in that major's key courses, and the app warns when the GPA computed from
    12+ listed hours differs from the entered GPA by more than 0.15.
+   "I don't know my classes yet" skips the class list: eligibility assumes the six ETAM courses get
+   done and only the guessed GPA is used.
+   Calibration: applicant GPAs are Normal(mean, 0.5) above 2.0 with the mean solved so the share at
+   3.75+ equals the published automatic-entry share (~31% in spring). Cutoffs are scaled so the
+   pool-average 1st-choice probability equals each major's published rate (tested). The AI overall
+   score is the weighted mean of six percentile-anchored dimension scores (5/10 = median applicant),
+   not the model's own headline number.
 3. Cycles: `spring-2027` blends Spring 2026 (75%) and Spring 2025 (25%); `fall-2026` uses Fall 2025,
    smoothed toward spring rates.
 4. **Cohort size:** each cycle has a default `cohort_growth` (Spring 2027: +2%, from TAMU freshman

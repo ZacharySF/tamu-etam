@@ -64,13 +64,17 @@
 
   <section class="card">
     <h2>2. Classes</h2>
-    <p class="hint">List what you have taken or are taking. AP/dual credit does not count toward the ETAM course requirements, so mark it "not at TAMU". Use IP for in-progress classes.</p>
-    <div class="quick" id="quick-add"></div>
-    <table class="courses">
-      <thead><tr><th>Course</th><th>Grade</th><th>Credit hours</th><th>Taken at TAMU</th><th></th></tr></thead>
-      <tbody id="course-rows"></tbody>
-    </table>
-    <button type="button" class="ghost" id="add-course">+ Add class</button>
+    <label class="toggle"><input type="checkbox" id="courses_unknown"> I don't know my classes yet: just use my GPA guess</label>
+    <p class="hint" id="unknown-hint" hidden>The prediction assumes you will finish two math, two science and two engineering ETAM courses at TAMU with a C or better (e.g. MATH 151/152, CHEM 107/117 or PHYS 206, ENGR 102/216). Put your best guess for your end-of-semester GPA in step 1.</p>
+    <div id="course-entry">
+      <p class="hint">List what you have taken or are taking. AP/dual credit does not count toward the ETAM course requirements, so mark it "not at TAMU". Use IP for in-progress classes.</p>
+      <div class="quick" id="quick-add"></div>
+      <table class="courses">
+        <thead><tr><th>Course</th><th>Grade</th><th>Credit hours</th><th>Taken at TAMU</th><th></th></tr></thead>
+        <tbody id="course-rows"></tbody>
+      </table>
+      <button type="button" class="ghost" id="add-course">+ Add class</button>
+    </div>
   </section>
 
   <section class="card">

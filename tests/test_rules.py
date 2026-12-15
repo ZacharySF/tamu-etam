@@ -124,3 +124,9 @@ def test_listed_gpa_counts_unknown_hours_as_three():
 
 def test_listed_gpa_is_none_without_graded_courses():
     assert listed_gpa([Course("MATH 151", "IP")]) == (None, 0)
+
+
+def test_assumed_coursework_makes_eligibility_pending_not_ineligible():
+    elig = check_eligibility([], 3.3, 3.2, assume_coursework=True)
+    assert elig.status == "pending"
+    assert check_eligibility([], 1.9, 3.2, assume_coursework=True).status == "ineligible"

@@ -97,6 +97,8 @@
       "references": {"FA25": 1.0},
       "smoothing": 8,
       "prior_cycle": "spring-2027",
+      "gpa_pool_from": "spring-2027",
+      "gpa_pool_max": 4.0,
       "cohort_growth": 0.03,
       "cohort_growth_basis": "Fall 2026 applicants are mostly the Class of 2029 (12,484 freshmen, fall 2025) vs the Class of 2028 behind FA25 (12,124): +3.0%. Fall pools are volatile (980 in FA24 vs 728 in FA25)."
     }
@@ -111,9 +113,11 @@
   "default_cycle": "spring-2027",
   "model_assumptions": {
     "note": "TAMU does not publish holistic-review weights or GPA distributions. These values are modelling assumptions, not published policy.",
-    "holistic_gpa_pool": {"mean": 3.30, "sd": 0.40, "min": 2.0, "max": 3.75},
+    "holistic_gpa_pool": {"sd": 0.5, "min": 2.0, "auto_gpa": 3.75},
+    "holistic_gpa_pool_note": "GPA of eligible applicants ~ Normal(mean, 0.5) above 2.0; mean is solved so the share at or above 3.75 equals the published automatic-entry share (about 31% in spring). Fall applicants at 3.75+ usually cannot use automatic entry (semester rules), so the fall holistic pool extends to 4.0.",
     "weight_gpa": 0.80,
-    "weight_application": 0.35,
+    "weight_application": 0.25,
+    "application_fit_share": 0.3,
     "relevant_course_blend": 0.25,
     "shared_noise_fraction": 0.5,
     "lower_choice_listing_factor": 1.5,

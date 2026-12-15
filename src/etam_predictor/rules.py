@@ -137,7 +137,9 @@ def _label(option: list[tuple[str, ...]]) -> str:
     return " or ".join("/".join(alt) for alt in option)
 
 
-def check_eligibility(courses: list[Course], cum_gpa: float, term_gpa: float) -> Eligibility:
+def check_eligibility(courses: list[Course], cum_gpa: float, term_gpa: float,
+                      assume_coursework: bool = False) -> Eligibility:
+    """assume_coursework: classes not chosen yet; missing ETAM courses count as planned."""
     groups: dict[str, GroupStatus] = {}
     issues: list[str] = []
     for name, options in GROUPS.items():
@@ -149,7 +151,7 @@ def check_eligibility(courses: list[Course], cum_gpa: float, term_gpa: float) ->
             elif state == "pending":
                 status.pending.append(_label(option))
         groups[name] = status
-        if not status.reachable:
+        if not status.reachable and not assume_coursework:
             issues.append(
                 f"Need {REQUIRED_PER_GROUP} {name} courses taken at Texas A&M with a C or better "
                 f"(have {len(status.done)}, in progress {len(status.pending)})."
@@ -165,7 +167,9 @@ def check_eligibility(courses: list[Course], cum_gpa: float, term_gpa: float) ->
         status = "eligible"
     else:
         status = "pending"
-        issues.append("Eligibility depends on finishing in-progress courses with a C or better.")
+        issues.append("Assumes you will finish two math, two science and two engineering ETAM courses at TAMU "
+                      "with a C or better." if assume_coursework else
+                      "Eligibility depends on finishing in-progress courses with a C or better.")
     return Eligibility(status, groups, issues)
 
 

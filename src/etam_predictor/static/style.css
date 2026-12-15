@@ -16,6 +16,7 @@ header .cycle { display: inline-flex; flex-direction: column; gap: 4px; font-siz
 header #cohort_growth { width: 120px; padding: 6px 10px; border-radius: 8px; border: none; }
 #cohort-note { max-width: 720px; }
 table.courses .c-hours { width: 72px; padding: 8px 10px; border: 1px solid #cfc8c8; border-radius: 8px; }
+label.toggle { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 12px; }
 body { margin: 0; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
 header { background: var(--maroon); color: #fff; padding: 28px 0 22px; }

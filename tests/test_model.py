@@ -144,3 +144,39 @@ def test_warns_when_entered_gpa_disagrees_with_listed_classes():
     assert any("listed classes" in w for w in pred.warnings)
     assert pred.listed_gpa == pytest.approx(103 / 29)  # 19 h listed core + CHEM 120 (4) + HIST/ENGL (3 h each, default)
     assert not any("listed classes" in w for w in predict(applicant(cum_gpa=3.5, courses=many), "spring-2027").warnings)
+
+
+def test_unknown_classes_predict_from_gpa_alone():
+    pred = predict(applicant(courses=[], courses_unknown=True), "spring-2027")
+    assert pred.eligibility.status == "pending"
+    assert 0 < first(pred) < 1
+    assert pred.choices[0].effective_gpa == 3.4
+    warnings = predict(applicant(courses=[], courses_unknown=True, choices=["CHEN", "MEEN", "INEN"]), "spring-2027").warnings
+    assert not any("does not show" in w for w in warnings)
+    assert any("CHEN" in w and "CHEM 120" in w for w in warnings)
+
+
+def test_gpa_pool_reproduces_the_published_auto_entry_share():
+    from statistics import NormalDist
+    from etam_predictor.model import gpa_pool
+    data = load_data()
+    totals = data["published_totals"]
+    share = (0.75 * totals["SP26"][1] + 0.25 * totals["SP25"][1]) / (0.75 * totals["SP26"][0] + 0.25 * totals["SP25"][0])
+    pool = gpa_pool("spring-2027")
+    dist = NormalDist(pool["mean"], pool["sd"])
+    above = 1 - dist.cdf(3.75)
+    eligible = 1 - dist.cdf(2.0)
+    assert above / eligible == pytest.approx(share, abs=0.01)
+
+
+def test_model_reproduces_published_holistic_rates_over_the_applicant_pool():
+    # Averaged over the non-auto pool (GPA percentile and application strength ~ N(0,1)),
+    # each major's 1st-choice probability must equal the rate it was calibrated to.
+    from statistics import NormalDist
+    from etam_predictor.model import holistic_first_probability
+    rates = holistic_rates("spring-2027")
+    grid = [NormalDist().inv_cdf((i + 0.5) / 60) for i in range(60)]
+    for major in ("MEEN", "AERO", "ELEN", "CHEN"):
+        rate = rates[major].first
+        avg = sum(holistic_first_probability(zg, za, rate) for zg in grid for za in grid) / len(grid) ** 2
+        assert avg == pytest.approx(rate, abs=0.02), major

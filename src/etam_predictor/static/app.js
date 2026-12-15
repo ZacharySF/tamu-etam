@@ -74,7 +74,8 @@ function collect() {
     national_merit: $("national_merit").checked,
     honor_violation: $("honor_violation").checked,
     incomplete: $("incomplete").checked,
-    courses,
+    courses: $("courses_unknown").checked ? [] : courses,
+    courses_unknown: $("courses_unknown").checked,
     choices: selectedChoices(),
     judgment: judgment ? { overall: judgment.overall, major_fit: judgment.major_fit } : null,
     cohort_growth: $("cohort_growth").value === "" ? null : parseFloat($("cohort_growth").value) / 100,
@@ -116,7 +117,8 @@ function renderResults(r) {
   const el = $("results");
   el.hidden = false;
   const e = r.eligibility;
-  const eligBadge = { eligible: ["ok", "ETAM eligible"], pending: ["warn", "Eligible if in-progress classes pass"], ineligible: ["bad", "Not eligible yet"] }[e.status];
+  const pendingLabel = $("courses_unknown").checked ? "Eligible once you finish the ETAM courses" : "Eligible if in-progress classes pass";
+  const eligBadge = { eligible: ["ok", "ETAM eligible"], pending: ["warn", pendingLabel], ineligible: ["bad", "Not eligible yet"] }[e.status];
   const autoBadge = { qualifies: ["ok", "Automatic entry"], pending: ["warn", "Automatic entry if classes pass"], no: ["bad", "Holistic review"] }[r.auto_entry.status];
 
   let headline;
@@ -157,7 +159,7 @@ function renderResults(r) {
     ${r.warnings.length ? `<h3>Watch out</h3>${list(r.warnings, "warnings")}` : ""}
     <div class="cols">
       <div><h3>Eligibility checklist</h3><ul class="checklist">${groups}</ul>${list(e.issues)}
-        <p class="meta">${r.listed_gpa === null ? "No letter-graded TAMU classes listed yet." : `GPA from your listed classes: <strong>${r.listed_gpa.toFixed(2)}</strong> over ${r.listed_hours} credit hours (blank hours count as 3). You entered ${collect().cum_gpa.toFixed(2)}.`}</p></div>
+        <p class="meta">${r.listed_gpa === null ? ($("courses_unknown").checked ? "Classes not chosen yet: using your GPA guess." : "No letter-graded TAMU classes listed yet.") : `GPA from your listed classes: <strong>${r.listed_gpa.toFixed(2)}</strong> over ${r.listed_hours} credit hours (blank hours count as 3). You entered ${collect().cum_gpa.toFixed(2)}.`}</p></div>
       <div><h3>Automatic entry</h3>${list(r.auto_entry.reasons)}</div>
     </div>
     <h3>How this estimate works</h3>${list(r.assumptions)}`;
@@ -226,6 +228,11 @@ async function init() {
   });
   STARTER.forEach(([c, g]) => addCourse(c, g));
   $("add-course").onclick = () => addCourse();
+  $("courses_unknown").onchange = () => {
+    const unknown = $("courses_unknown").checked;
+    $("course-entry").hidden = unknown;
+    $("unknown-hint").hidden = !unknown;
+  };
   buildChoices();
   // Changing majors invalidates per-major fit scores.
   $("choices").addEventListener("change", () => { if (judgment) { judgment = null; $("judgment").hidden = true; $("judge-status").textContent = "Majors changed: run the AI judge again for per-major fit."; } });
