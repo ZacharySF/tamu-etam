@@ -12,7 +12,9 @@
   color: var(--ink);
   background: var(--bg);
 }
-* { box-sizing: border-box; }
+header .cycle { display: inline-flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; margin-top: 10px; }
+header #cohort_growth { width: 120px; padding: 6px 10px; border-radius: 8px; border: none; }
+#cohort-note { max-width: 720px; }
 body { margin: 0; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
 header { background: var(--maroon); color: #fff; padding: 28px 0 22px; }

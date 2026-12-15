@@ -64,6 +64,7 @@ function collect() {
     courses,
     choices: selectedChoices(),
     judgment: judgment ? { overall: judgment.overall, major_fit: judgment.major_fit } : null,
+    cohort_growth: $("cohort_growth").value === "" ? null : parseFloat($("cohort_growth").value) / 100,
   };
 }
 
@@ -136,6 +137,7 @@ function renderResults(r) {
 
   el.innerHTML = `
     <h2>Your prediction · ${esc(r.cycle_label)}</h2>
+    <p class="meta">Applicant pool assumed ${r.cohort_growth >= 0 ? "+" : ""}${Math.round(r.cohort_growth * 100)}% vs. the reference cycles, with seats per major fixed.</p>
     <p><span class="badge ${eligBadge[0]}">${eligBadge[1]}</span> <span class="badge ${autoBadge[0]}">${autoBadge[1]}</span></p>
     <p class="headline">${headline}</p>
     ${rows}${unresolved}
@@ -192,7 +194,12 @@ async function init() {
   for (const [key, c] of Object.entries(meta.cycles)) {
     cycle.insertAdjacentHTML("beforeend", `<option value="${key}"${key === meta.default_cycle ? " selected" : ""}>${esc(c.label)}</option>`);
   }
-  const note = () => { $("cycle-note").textContent = `Typical applicants: ${meta.cycles[cycle.value].classes}`; };
+  const note = () => {
+    const c = meta.cycles[cycle.value];
+    $("cycle-note").textContent = `Typical applicants: ${c.classes}`;
+    $("cohort_growth").value = Math.round(c.cohort_growth * 100);
+    $("cohort-note").textContent = `Default from enrollment data: ${c.cohort_growth_basis} Raise it if you expect a bigger engineering class.`;
+  };
   cycle.onchange = () => { note(); judgment = null; $("judgment").hidden = true; };
   note();
 

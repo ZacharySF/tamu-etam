@@ -108,3 +108,21 @@ def test_chemistry_heavy_majors_warn_without_8_hours_of_chemistry():
 def test_other_campus_choice_warns_about_relocation():
     pred = predict(applicant(choices=["MEEN", "AERO", "OCEN-GV"]), "spring-2027")
     assert any("OCEN-GV" in w and "Galveston" in w for w in pred.warnings)
+
+
+def test_bigger_applicant_pool_with_fixed_seats_lowers_holistic_rates():
+    base = holistic_rates("spring-2027", 0.0)
+    boom = holistic_rates("spring-2027", 0.2)
+    assert boom["MEEN"].first < base["MEEN"].first
+    assert boom["INEN"].lower <= base["INEN"].lower
+
+
+def test_cohort_growth_hurts_holistic_odds_but_not_automatic_entry():
+    hol = applicant(cum_gpa=3.5)
+    assert first(predict(hol, "spring-2027", cohort_growth=0.25)) < first(predict(hol, "spring-2027", cohort_growth=0.0))
+    assert first(predict(applicant(cum_gpa=3.8, term_gpa=3.8), "spring-2027", cohort_growth=0.25)) == 1.0
+
+
+def test_cohort_growth_outside_plausible_range_is_rejected():
+    with pytest.raises(ValueError):
+        predict(applicant(), "spring-2027", cohort_growth=0.9)

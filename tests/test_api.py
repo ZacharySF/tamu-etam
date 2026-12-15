@@ -54,3 +54,8 @@ def test_judge_rejects_oversized_upload(monkeypatch):
     res = client.post("/api/judge", data={"majors": "MEEN,AERO,INEN"},
                       files=[("files", ("resume.txt", big, "text/plain"))])
     assert res.status_code == 413
+
+
+def test_predict_reports_the_cohort_growth_it_used():
+    res = client.post("/api/predict", json=body(cohort_growth=0.15)).json()
+    assert res["cohort_growth"] == 0.15

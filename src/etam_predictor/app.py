@@ -41,6 +41,7 @@ class PredictIn(BaseModel):
     courses: list[CourseIn] = Field(max_length=40)
     choices: list[str]
     judgment: JudgmentIn | None = None
+    cohort_growth: float | None = None
 
 
 def _serialize(pred: Prediction) -> dict:
@@ -57,7 +58,10 @@ def meta() -> dict:
     data = load_data()
     return {
         "majors": data["majors"],
-        "cycles": {k: {"label": v["label"], "classes": v["classes"]} for k, v in data["cycles"].items()},
+        "cycles": {k: {"label": v["label"], "classes": v["classes"], "cohort_growth": v["cohort_growth"],
+                       "cohort_growth_basis": v["cohort_growth_basis"]} for k, v in data["cycles"].items()},
+        "cohort_growth_limits": data["cohort_growth_limits"],
+        "pool_history": data["pool_history"],
         "default_cycle": data["default_cycle"],
         "sources": data["sources"],
         "retrieved": data["retrieved"],
@@ -80,7 +84,7 @@ def predict_endpoint(body: PredictIn) -> dict:
             full_time=body.full_time, honor_violation=body.honor_violation, incomplete=body.incomplete,
             campus=body.campus, judgment=judgment,
         )
-        return _serialize(predict(applicant, cycle))
+        return _serialize(predict(applicant, cycle, body.cohort_growth))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 

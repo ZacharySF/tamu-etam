@@ -87,15 +87,26 @@
       "label": "Spring 2027 cycle (apply March-April 2027, decisions July 2027)",
       "classes": "Class of 2030 (2nd semester), Class of 2029 (4th semester)",
       "references": {"SP26": 0.75, "SP25": 0.25},
-      "smoothing": 2
+      "smoothing": 2,
+      "cohort_growth": 0.02,
+      "cohort_growth_basis": "Class of 2030 entered with 12,645 freshmen (fall 2026) vs 12,484 (fall 2025, behind SP26) and 12,124 (fall 2024, behind SP25): +1.3% and +4.3%, weighted 75/25. University-wide; TAMU publishes no engineering-specific first-year count."
     },
     "fall-2026": {
       "label": "Fall 2026 cycle (applied Oct 30-Dec 3 2026, decisions Jan 6-14 2027)",
       "classes": "Class of 2029 (3rd semester), spring-start Class of 2029 (2nd semester)",
       "references": {"FA25": 1.0},
       "smoothing": 8,
-      "prior_cycle": "spring-2027"
+      "prior_cycle": "spring-2027",
+      "cohort_growth": 0.03,
+      "cohort_growth_basis": "Fall 2026 applicants are mostly the Class of 2029 (12,484 freshmen, fall 2025) vs the Class of 2028 behind FA25 (12,124): +3.0%. Fall pools are volatile (980 in FA24 vs 728 in FA25)."
     }
+  },
+  "cohort_growth_limits": [-0.3, 0.5],
+  "pool_history": {
+    "note": "Official ETAM eligible applicants and automatic entries by spring cycle. The pool is flat; the automatic-entry share is falling, so the holistic pool is growing.",
+    "spring": {"2023": [3037, 1187], "2024": [3249, 1231], "2025": [3146, 1092], "2026": [3130, 928]},
+    "fall": {"2023": [950, 67], "2024": [980, 57], "2025": [728, 44]},
+    "source": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/placement.html"
   },
   "default_cycle": "spring-2027",
   "model_assumptions": {

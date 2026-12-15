@@ -5,6 +5,9 @@ S = w_gpa * z_gpa + w_app * z_app + noise over the pool of non-auto applicants. 
 the share of that pool its published outcomes imply, so major m's 1st-choice threshold is
 t_m = Phi^-1(1 - holistic_first_rate_m). Lower choices use a separate, much tighter rate derived
 from how many 2nd/3rd+ choice students each major actually placed.
+
+Cohort growth g scales applicants (and automatic entries, at the reference auto rate) while each
+major's seats stay fixed, so auto-entry students absorb seats before holistic review sees them.
 """
 
 import json
@@ -41,42 +44,50 @@ def _clamp(x: float, low: float, high: float) -> float:
     return max(low, min(high, x))
 
 
+def cohort_growth_default(cycle: str) -> float:
+    return load_data()["cycles"][cycle]["cohort_growth"]
+
+
 @cache
-def holistic_rates(cycle: str) -> dict[str, Rates]:
+def holistic_rates(cycle: str, growth: float | None = None) -> dict[str, Rates]:
     data = load_data()
     cfg = data["cycles"][cycle]
+    g = cfg["cohort_growth"] if growth is None else growth
     k = cfg["smoothing"]
     listing = data["model_assumptions"]["lower_choice_listing_factor"]
     ceiling = data["model_assumptions"]["rate_ceiling"]
-    prior = holistic_rates(cfg["prior_cycle"]) if "prior_cycle" in cfg else None
+    prior = holistic_rates(cfg["prior_cycle"], g) if "prior_cycle" in cfg else None
 
-    agg = {m: [0.0, 0.0, 0.0, 0.0] for m in data["majors"]}  # eligible, non-auto, h1, lower
+    agg = {m: [0.0, 0.0, 0.0, 0.0, 0.0] for m in data["majors"]}  # eligible, auto, non-auto, h1, lower
     for ref, weight in cfg["references"].items():
         for m, (elig, auto, h1, h2, h3) in data["outcomes"][ref].items():
             a = agg[m]
             a[0] += weight * elig
-            a[1] += weight * (elig - auto)
-            a[2] += weight * h1
-            a[3] += weight * (h2 + h3)
+            a[1] += weight * auto
+            a[2] += weight * (elig - auto)
+            a[3] += weight * h1
+            a[4] += weight * (h2 + h3)
 
-    total_elig = sum(a[0] for a in agg.values())
-    total_holistic = sum(a[1] for a in agg.values())
-    total_h1 = sum(a[2] for a in agg.values())
-    total_lower = sum(a[3] for a in agg.values())
+    def totals(i: int) -> float:
+        return sum(a[i] for a in agg.values())
+
+    total_elig, total_auto, total_holistic, total_h1, total_lower = (totals(i) for i in range(5))
     not_placed_first = total_holistic - total_h1
-    pooled_first = total_h1 / total_holistic
-    pooled_lower = total_lower / (not_placed_first * listing)
+    # Fixed seats: auto + h1 + lower is a major's capacity, so growth moves g * auto out of h1.
+    pooled_first = max(0.0, total_h1 - g * total_auto) / (total_holistic * (1 + g))
+    pooled_lower = total_lower / (not_placed_first * listing * (1 + g))
 
     rates = {}
-    for m, (elig, holistic, h1, lower) in agg.items():
+    for m, (elig, auto, holistic, h1, lower) in agg.items():
         p_first = prior[m].first if prior else pooled_first
         p_lower = prior[m].lower if prior else pooled_lower
         # Demand for a major as a lower choice is approximated by its share of 1st-choice demand.
-        demand = not_placed_first * (elig / total_elig) * listing
+        demand = not_placed_first * (elig / total_elig) * listing * (1 + g)
+        first_seats = max(0.0, h1 - g * auto)
         rates[m] = Rates(
-            first=_clamp((h1 + k * p_first) / (holistic + k), 0.001, ceiling),
+            first=_clamp((first_seats + k * p_first) / (holistic * (1 + g) + k), 0.001, ceiling),
             lower=_clamp((lower + k * p_lower) / (demand + k), 0.005, ceiling),
-            applicants=holistic,
+            applicants=holistic * (1 + g),
             low_data=holistic < LOW_DATA_APPLICANTS,
         )
     return rates
@@ -121,6 +132,7 @@ class Prediction:
     unresolved: float
     first_choice_range: tuple[float, float] | None
     application_assumed_average: bool
+    cohort_growth: float
     warnings: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
 
@@ -161,13 +173,17 @@ def _has_chem_8_hours(courses: list[Course]) -> bool:
     return first_course and "CHEM 120" in ok
 
 
-def predict(applicant: Applicant, cycle: str) -> Prediction:
+def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None) -> Prediction:
     data = load_data()
     majors = data["majors"]
     cfg = data["cycles"][cycle]
     _validate(applicant, majors)
+    growth = cfg["cohort_growth"] if cohort_growth is None else cohort_growth
+    g_min, g_max = data["cohort_growth_limits"]
+    if not g_min <= growth <= g_max:
+        raise ValueError(f"Cohort growth must be between {g_min:+.0%} and {g_max:+.0%}.")
     a = data["model_assumptions"]
-    rates = holistic_rates(cycle)
+    rates = holistic_rates(cycle, growth)
 
     elig = check_eligibility(applicant.courses, applicant.cum_gpa, applicant.term_gpa)
     auto = check_auto_entry(
@@ -243,8 +259,12 @@ def predict(applicant: Applicant, cycle: str) -> Prediction:
     ]
     assumptions = [
         "Automatic entry and eligibility follow the published Class of 2029/2030 rules exactly.",
-        f"Holistic odds are calibrated to official ETAM outcomes ({', '.join(cfg['references'])}); "
-        "this cycle's capacities are not published yet and may differ.",
+        f"Holistic odds are calibrated to official ETAM outcomes ({', '.join(cfg['references'])}), adjusted for an "
+        f"applicant pool {growth:+.0%} vs those cycles with each major's seats held fixed. Default basis: "
+        f"{cfg['cohort_growth_basis']}",
+        "Recent trend: the spring ETAM pool is flat (3,037 to 3,130, 2023-2026) but the automatic-entry share fell "
+        "from 39% to 30%, so more applicants compete in holistic review. Majors that placed nearly everyone may "
+        "have spare seats, so growth may overstate their tightening.",
         "TAMU does not publish holistic-review weights. GPA is weighted most, then application strength; "
         "the GPA spread of non-auto applicants is an assumption.",
         f"Major-weighted GPA = {1 - a['relevant_course_blend']:.0%} cumulative GPA + {a['relevant_course_blend']:.0%} your "
@@ -256,4 +276,4 @@ def predict(applicant: Applicant, cycle: str) -> Prediction:
         "means placement in whichever listed major still has room.",
     ]
     return Prediction(cycle, cfg["label"], elig, auto, results, max(0.0, unresolved), first_range,
-                      applicant.judgment is None, warnings, assumptions)
+                      applicant.judgment is None, growth, warnings, assumptions)

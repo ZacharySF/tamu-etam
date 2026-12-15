@@ -48,8 +48,14 @@ estimate is shown as a range.
 Every modelling constant (GPA pool, weights, cutoff movement, rate ceiling, key courses per major)
 lives in `src/etam_predictor/data/etam_outcomes.json` under `model_assumptions`. TAMU does not publish
 holistic-review weights, so these are assumptions, not policy.
-
-## Updating for a new cycle
+3. Cycles: `spring-2027` blends Spring 2026 (75%) and Spring 2025 (25%); `fall-2026` uses Fall 2025,
+   smoothed toward spring rates.
+4. **Cohort size:** each cycle has a default `cohort_growth` (Spring 2027: +2%, from TAMU freshman
+   classes of 12,124 / 12,484 / 12,645 in fall 2024–2026; no engineering-specific count is public).
+   Growth scales applicants and automatic entries while each major's seats stay fixed, so auto-entry
+   students absorb seats first; heavily auto-filled majors (MEEN) tighten fastest. The UI lets users
+   override it (−30% to +50%). Official trend: the spring ETAM pool is flat (3,037 → 3,130, 2023–2026)
+   while the automatic-entry share fell from 39% to 30%.
 
 1. Add the new outcome table under `outcomes` (columns: eligible 1st choice, auto entry, holistic
    1st, holistic 2nd, holistic 3rd+) and its totals under `published_totals`; the test suite checks
