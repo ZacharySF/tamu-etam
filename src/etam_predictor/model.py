@@ -122,6 +122,7 @@ class ChoiceResult:
     lower_choice_rate: float
     low_data: bool
     effective_gpa: float
+    cutoff_volatility: float
 
 
 @dataclass
@@ -189,16 +190,38 @@ def _noise_sd(a: dict) -> float:
     return sqrt(1 - a["weight_gpa"] ** 2 - a["weight_application"] ** 2)
 
 
-def _threshold(rate: float, a: dict) -> float:
-    # Pool scores have variance 1 + cutoff_shift^2, so scale the cutoff to keep the
+@cache
+def cutoff_volatility() -> dict[str, float]:
+    """Per-major SD of year-to-year cutoff movement, measured from published outcomes."""
+    data = load_data()
+    cfg = data["model_assumptions"]["cutoff_shift"]
+    clip = cfg["rate_clip"]
+
+    def z(rate: float) -> float:
+        return N.inv_cdf(1 - _clamp(rate, clip, 1 - clip))
+
+    jumps: dict[str, tuple[float, float]] = {}  # major -> (jump, weight)
+    for m, (e1, a1, h1, _, _) in data["outcomes"][cfg["from"]].items():
+        e2, a2, h2, _, _ = data["outcomes"][cfg["to"]][m]
+        n1, n2 = e1 - a1, e2 - a2
+        if min(n1, n2) >= cfg["min_applicants"]:
+            jumps[m] = (z(h2 / n2) - z(h1 / n1), min(n1, n2))
+    pooled_sq = sum(w * j ** 2 for j, w in jumps.values()) / sum(w for _, w in jumps.values())
+    k = cfg["shrinkage"]
+    return {m: sqrt((k * pooled_sq + jumps[m][0] ** 2) / (k + 1)) if m in jumps else sqrt(pooled_sq)
+            for m in data["majors"]}
+
+
+def _threshold(rate: float, cutoff_sd: float) -> float:
+    # Pool scores have variance 1 + cutoff_sd^2, so scale the cutoff to keep the
     # pool-average placement rate equal to the published rate.
-    return sqrt(1 + a["cutoff_shift_sd"] ** 2) * N.inv_cdf(1 - rate)
+    return sqrt(1 + cutoff_sd ** 2) * N.inv_cdf(1 - rate)
 
 
-def holistic_first_probability(z_gpa: float, z_app: float, rate: float) -> float:
+def holistic_first_probability(z_gpa: float, z_app: float, rate: float, cutoff_sd: float) -> float:
     a = load_data()["model_assumptions"]
     mean = a["weight_gpa"] * z_gpa + a["weight_application"] * z_app
-    return N.cdf((mean - _threshold(rate, a)) / sqrt(_noise_sd(a) ** 2 + a["cutoff_shift_sd"] ** 2))
+    return N.cdf((mean - _threshold(rate, cutoff_sd)) / sqrt(_noise_sd(a) ** 2 + cutoff_sd ** 2))
 
 
 def _effective_gpa(applicant: Applicant, family: str, assumptions: dict) -> float:
@@ -285,20 +308,20 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     elif auto.status in ("qualifies", "pending"):
         probs[0], unresolved = 1.0, 0.0
     else:
-        thresholds = [_threshold(rates[c].first if i == 0 else rates[c].lower, a)
+        vol = cutoff_volatility()
+        thresholds = [_threshold(rates[c].first if i == 0 else rates[c].lower, vol[c])
                       for i, c in enumerate(applicant.choices)]
         means = [mu(c, z_app(c)) for c in applicant.choices]
         rng = random.Random(a["seed"])
         shared_sd = sd_noise * sqrt(a["shared_noise_fraction"])
-        # Each major's cutoff also moves between cycles; that shift is independent per major.
-        cutoff_sd = a["cutoff_shift_sd"]
-        own_sd = sqrt(sd_noise ** 2 * (1 - a["shared_noise_fraction"]) + cutoff_sd ** 2)
+        # Each major's cutoff also moves between cycles, independently and by its own measured amount.
+        own_sds = [sqrt(sd_noise ** 2 * (1 - a["shared_noise_fraction"]) + vol[c] ** 2) for c in applicant.choices]
         sims = a["simulations"]
         counts = [0] * len(applicant.choices)
         for _ in range(sims):
             shared = rng.gauss(0, shared_sd)
             for i in range(len(applicant.choices)):
-                if means[i] + shared + rng.gauss(0, own_sd) > thresholds[i]:
+                if means[i] + shared + rng.gauss(0, own_sds[i]) > thresholds[i]:
                     counts[i] += 1
                     break
         probs = [c / sims for c in counts]
@@ -306,12 +329,13 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
         if applicant.judgment is None:
             top = applicant.choices[0]
             z_gpa = _gpa_z(eff[top], pool)
-            low, high = (holistic_first_probability(z_gpa, z, rates[top].first) for z in (-1.0, 1.0))
+            low, high = (holistic_first_probability(z_gpa, z, rates[top].first, vol[top]) for z in (-1.0, 1.0))
             first_range = (low, high)
 
     results = [
         ChoiceResult(i + 1, code, majors[code]["name"], majors[code]["campus"], probs[i],
-                     rates[code].first, rates[code].lower, rates[code].low_data, round(eff[code], 3))
+                     rates[code].first, rates[code].lower, rates[code].low_data, round(eff[code], 3),
+                     round(cutoff_volatility()[code], 3))
         for i, code in enumerate(applicant.choices)
     ]
     assumptions = [
@@ -327,8 +351,9 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
         "matching the published automatic-entry share.",
         f"Major-weighted GPA = {1 - a['relevant_course_blend']:.0%} cumulative GPA + {a['relevant_course_blend']:.0%} your "
         "hours-weighted average grade in that major's key courses (e.g. PHYS 206 and MATH for MEEN), using catalog credit hours.",
-        f"Outside automatic entry nothing is treated as certain: cutoffs move between cycles (ELEN's placement rate fell "
-        f"from 92% to 42% in one year), and no major's rate is taken above {a['rate_ceiling']:.0%}.",
+        "Cutoffs move between cycles, and each major's uncertainty is measured from its own SP25-to-SP26 jump "
+        "(blended with the college-wide typical jump): ELEN (92% to 42%) and CPEN (70% to 92%) get wide bands, "
+        f"MEEN, AERO, CHEN and CVEN narrow ones. No major's rate is taken above {a['rate_ceiling']:.0%}.",
         "The real application includes three essays this tool does not read; the resume/portfolio score stands in for them.",
         "Historically 100% of eligible applicants received some offer, so 'not placed in a listed choice' usually "
         "means placement in whichever listed major still has room.",

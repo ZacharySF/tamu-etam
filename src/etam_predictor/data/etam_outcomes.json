@@ -126,8 +126,8 @@
     "seed": 2027,
     "rate_ceiling": 0.95,
     "rate_ceiling_note": "No holistic rate is treated as certain: capacity shifts year to year and applicants self-select (weaker students may avoid listing a major first).",
-    "cutoff_shift_sd": 0.4,
-    "cutoff_shift_note": "Year-to-year movement of a major's holistic cutoff, in score SD units. Observed: ELEN 92% to 42% and CPEN 70% to 92% (SP25 to SP26); MEEN and CPSC stable.",
+    "cutoff_shift": {"from": "SP25", "to": "SP26", "min_applicants": 15, "shrinkage": 2, "rate_clip": 0.02},
+    "cutoff_shift_note": "Year-to-year movement of each major's holistic cutoff, measured from SP25 to SP26 as the change in Phi^-1(1 - rate). Pooled = applicant-weighted RMS over majors with 15+ non-auto applicants both years (about 0.66). Each major blends its own jump with the pooled value: tau_m^2 = (2 * pooled^2 + jump_m^2) / 3. ELEN (92% to 42%) gets the widest band; MEEN, AERO, CHEN, CVEN (stable) the narrowest.",
     "relevant_courses": {
       "mechanical": ["PHYS 206", "ENGR 216", "PHYS 216", "MATH 151", "MATH 152", "MATH 251", "MATH 253"],
       "electrical": ["PHYS 207", "ENGR 102", "ENGR 217", "PHYS 217", "MATH 152", "CSCE 120", "CSCE 121"],

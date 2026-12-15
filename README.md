@@ -54,6 +54,11 @@ estimate is shown as a range.
    pool-average 1st-choice probability equals each major's published rate (tested). The AI overall
    score is the weighted mean of six percentile-anchored dimension scores (5/10 = median applicant),
    not the model's own headline number.
+   Cutoff volatility is measured per major from the SP25→SP26 change in each major's placement rate
+   (pooled typical jump ≈ 0.66 score SD, blended with each major's own jump), so majors that swung
+   (ELEN 92%→42%, CPEN 70%→92%) carry wider uncertainty than steady ones (MEEN, AERO, CHEN, CVEN).
+   "Predict it" (step 1) projects the end-of-semester GPA from GPA and graded hours so far plus either
+   expected grades for IP classes or a guessed semester GPA (`rules.project_gpa`, `/api/project-gpa`).
 3. Cycles: `spring-2027` blends Spring 2026 (75%) and Spring 2025 (25%); `fall-2026` uses Fall 2025,
    smoothed toward spring rates.
 4. **Cohort size:** each cycle has a default `cohort_growth` (Spring 2027: +2%, from TAMU freshman

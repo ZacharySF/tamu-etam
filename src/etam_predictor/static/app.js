@@ -17,6 +17,7 @@ function addCourse(code = "", grade = "A", atTamu = true) {
   tr.innerHTML = `
     <td><input type="text" class="c-code" placeholder="MATH 151" value="${esc(code)}" maxlength="9"></td>
     <td><select class="c-grade">${GRADES.map((g) => `<option${g === grade ? " selected" : ""}>${g}</option>`).join("")}</select></td>
+    <td><select class="c-expected" title="Expected grade for in-progress classes"><option value="">–</option>${["A", "B", "C", "D", "F"].map((g) => `<option>${g}</option>`).join("")}</select></td>
     <td><input type="number" class="c-hours" min="0.5" max="6" step="0.5" placeholder="3"></td>
     <td><input type="checkbox" class="c-tamu"${atTamu ? " checked" : ""}></td>
     <td><button type="button" class="remove" aria-label="Remove">×</button></td>`;
@@ -31,9 +32,50 @@ function addCourse(code = "", grade = "A", atTamu = true) {
   codeEl.addEventListener("input", fill);
   hoursEl.addEventListener("input", () => { hoursEl.dataset.edited = "1"; });
   fill();
+  // Expected grades only apply to in-progress classes.
+  const gradeEl = tr.querySelector(".c-grade");
+  const expectedEl = tr.querySelector(".c-expected");
+  const syncExpected = () => { expectedEl.disabled = gradeEl.value !== "IP"; if (expectedEl.disabled) expectedEl.value = ""; };
+  gradeEl.addEventListener("change", syncExpected);
+  syncExpected();
   tr.querySelector(".remove").onclick = () => tr.remove();
   $("course-rows").appendChild(tr);
 }
+
+async function projectGpa() {
+  const status = $("project-status");
+  status.classList.remove("error");
+  const num = (id) => ($(id).value === "" ? null : parseFloat($(id).value));
+  const ip = $("courses_unknown").checked ? [] : [...$("course-rows").children].filter((tr) => tr.querySelector(".c-grade").value === "IP" && tr.querySelector(".c-code").value.trim());
+  const withExpected = ip.filter((tr) => tr.querySelector(".c-expected").value);
+  const body = { current_gpa: num("p_current_gpa"), current_hours: num("p_current_hours") ?? 0 };
+  if (withExpected.length && withExpected.length < ip.length) {
+    status.textContent = "Pick an expected grade for every IP class, or clear them all to use the semester guess.";
+    status.classList.add("error");
+    return;
+  }
+  if (withExpected.length) {
+    body.planned = withExpected.map((tr) => ({
+      code: tr.querySelector(".c-code").value.trim(),
+      expected: tr.querySelector(".c-expected").value,
+      hours: tr.querySelector(".c-hours").value === "" ? null : parseFloat(tr.querySelector(".c-hours").value),
+    }));
+  } else {
+    body.term_gpa = num("p_term_gpa");
+    body.term_hours = num("p_term_hours");
+  }
+  try {
+    const r = await api("/api/project-gpa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    $("cum_gpa").value = r.cum_gpa.toFixed(2);
+    $("term_gpa").value = r.term_gpa.toFixed(2);
+    status.textContent = `Predicted: ${r.term_gpa.toFixed(2)} this semester (${r.term_hours} hours) → ${r.cum_gpa.toFixed(2)} cumulative. Filled in above${withExpected.length ? ", from your expected grades" : ""}.`;
+  } catch (err) {
+    status.textContent = err.message;
+    status.classList.add("error");
+  }
+}
+
+const volatilityLabel = (v) => (v >= 0.8 ? " · cutoff jumps a lot year to year" : v <= 0.6 ? " · cutoff has been steady" : " · cutoff moves moderately");
 
 function majorLabel(code) {
   const m = meta.majors[code];
@@ -135,7 +177,7 @@ function renderResults(r) {
       <div class="rank">${c.rank}</div>
       <div>
         <div class="name">${esc(c.code)} · ${esc(c.name)}${c.campus === "College Station" ? "" : ` (${esc(c.campus)})`}</div>
-        <div class="meta">${c.rank === 1 ? `Recent holistic 1st-choice placement rate ${pct(c.holistic_rate)}` : c.lower_choice_rate < 0.15 ? `Rarely takes students who rank it below 1st (${pct(c.lower_choice_rate)} of estimated demand)` : `Takes lower-ranked applicants: ${pct(c.lower_choice_rate)} of estimated demand`}${c.low_data ? " · little data" : ""} · major-weighted GPA ${c.effective_gpa.toFixed(2)}</div>
+        <div class="meta">${c.rank === 1 ? `Recent holistic 1st-choice placement rate ${pct(c.holistic_rate)}` : c.lower_choice_rate < 0.15 ? `Rarely takes students who rank it below 1st (${pct(c.lower_choice_rate)} of estimated demand)` : `Takes lower-ranked applicants: ${pct(c.lower_choice_rate)} of estimated demand`}${c.low_data ? " · little data" : ""}${volatilityLabel(c.cutoff_volatility)} · major-weighted GPA ${c.effective_gpa.toFixed(2)}</div>
         <div class="bar"><span style="width:${(c.probability * 100).toFixed(1)}%"></span></div>
       </div>
       <div class="pct">${pct(c.probability)}</div>
@@ -228,6 +270,7 @@ async function init() {
   });
   STARTER.forEach(([c, g]) => addCourse(c, g));
   $("add-course").onclick = () => addCourse();
+  $("project-btn").onclick = projectGpa;
   $("courses_unknown").onchange = () => {
     const unknown = $("courses_unknown").checked;
     $("course-entry").hidden = unknown;

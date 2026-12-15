@@ -130,3 +130,17 @@ def test_assumed_coursework_makes_eligibility_pending_not_ineligible():
     elig = check_eligibility([], 3.3, 3.2, assume_coursework=True)
     assert elig.status == "pending"
     assert check_eligibility([], 1.9, 3.2, assume_coursework=True).status == "ineligible"
+
+
+def test_projected_gpa_combines_current_record_with_this_semester():
+    from etam_predictor.rules import project_gpa
+    assert project_gpa(3.5, 15, 3.2, 15) == pytest.approx(3.35)
+    assert project_gpa(3.8, 30, 2.0, 10) == pytest.approx((3.8 * 30 + 20) / 40)
+    assert project_gpa(None, 0, 3.1, 14) == pytest.approx(3.1)  # first semester: no record yet
+
+
+def test_planned_term_gpa_uses_expected_grades_and_catalog_hours():
+    from etam_predictor.rules import planned_term_gpa
+    gpa, hours = planned_term_gpa([("MATH 152", "B", None), ("PHYS 206", "A", None), ("HIST 106", "A", 3)])
+    assert hours == 10
+    assert gpa == pytest.approx((12 + 12 + 12) / 10)

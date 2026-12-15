@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from .judge import Judgment, JudgeBackendError, JudgeError, extract_text, judge_documents, select_backend
 from .model import Applicant, Prediction, load_data, predict
-from .rules import CREDIT_HOURS, Course
+from .rules import CREDIT_HOURS, Course, planned_term_gpa, project_gpa
 
 MAX_FILES = 4
 MAX_FILE_BYTES = 8 * 1024 * 1024
@@ -90,6 +90,36 @@ def predict_endpoint(body: PredictIn) -> dict:
         return _serialize(predict(applicant, cycle, body.cohort_growth))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+class PlannedIn(BaseModel):
+    code: str = Field(max_length=12)
+    expected: Literal["A", "B", "C", "D", "F"]
+    hours: float | None = Field(default=None, ge=0.5, le=6)
+
+
+class ProjectIn(BaseModel):
+    current_gpa: float | None = Field(default=None, ge=0, le=4)
+    current_hours: float = Field(default=0, ge=0, le=200)
+    planned: list[PlannedIn] = Field(default=[], max_length=12)
+    term_gpa: float | None = Field(default=None, ge=0, le=4)
+    term_hours: float | None = Field(default=None, gt=0, le=25)
+
+
+@app.post("/api/project-gpa")
+def project_gpa_endpoint(body: ProjectIn) -> dict:
+    """Expected grades for this semester's classes, or a guessed term GPA, -> end-of-semester GPA."""
+    try:
+        if body.planned:
+            term_gpa, term_hours = planned_term_gpa([(p.code, p.expected, p.hours) for p in body.planned])
+        else:
+            term_gpa, term_hours = body.term_gpa, body.term_hours
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if term_gpa is None or not term_hours:
+        raise HTTPException(422, "Give expected grades for this semester's classes, or a term GPA and hours.")
+    return {"term_gpa": term_gpa, "term_hours": term_hours,
+            "cum_gpa": project_gpa(body.current_gpa, body.current_hours, term_gpa, term_hours)}
 
 
 @app.post("/api/judge")

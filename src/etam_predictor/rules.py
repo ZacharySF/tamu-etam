@@ -81,6 +81,19 @@ def listed_gpa(courses: list[Course]) -> tuple[float | None, float]:
     return sum(GRADE_POINTS[c.grade] * c.gpa_hours for c in graded) / hours, hours
 
 
+def planned_term_gpa(planned: list[tuple[str, str, float | None]]) -> tuple[float | None, float]:
+    """(code, expected letter grade, hours or None for catalog/3) -> expected term GPA and hours."""
+    return listed_gpa([Course(code, grade, True, hours) for code, grade, hours in planned])
+
+
+def project_gpa(current_gpa: float | None, current_hours: float, term_gpa: float, term_hours: float) -> float:
+    """Cumulative GPA after this semester; TAMU GPA is grade points over graded hours."""
+    if not current_hours or current_gpa is None:
+        return term_gpa
+    return (current_gpa * current_hours + term_gpa * term_hours) / (current_hours + term_hours)
+
+
+
 @dataclass
 class GroupStatus:
     done: list[str] = field(default_factory=list)

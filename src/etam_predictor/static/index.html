@@ -54,6 +54,26 @@
         </select>
       </label>
     </div>
+    <details class="project" id="project-panel">
+      <summary>Don't know your end-of-semester GPA? Predict it</summary>
+      <div class="grid">
+        <label>TAMU GPA so far <small>before this semester; blank if this is your first</small>
+          <input id="p_current_gpa" type="number" min="0" max="4" step="0.01" placeholder="3.50">
+        </label>
+        <label>Graded hours so far
+          <input id="p_current_hours" type="number" min="0" max="200" step="1" placeholder="15">
+        </label>
+        <label>Expected GPA this semester <small>used when classes have no expected grades</small>
+          <input id="p_term_gpa" type="number" min="0" max="4" step="0.01" placeholder="3.30">
+        </label>
+        <label>Hours this semester
+          <input id="p_term_hours" type="number" min="1" max="25" step="1" value="15">
+        </label>
+      </div>
+      <p class="hint">If you list in-progress (IP) classes in step 2 and pick an expected grade for each, those grades and hours are used instead of the semester guess.</p>
+      <button type="button" class="ghost" id="project-btn">Predict and fill in my GPA</button>
+      <span class="status" id="project-status"></span>
+    </details>
     <div class="checks">
       <label><input type="checkbox" id="full_time" checked> Full-time (and earned full-time credit) every long semester</label>
       <label><input type="checkbox" id="national_merit"> National Merit Semifinalist/Finalist</label>
@@ -70,7 +90,7 @@
       <p class="hint">List what you have taken or are taking. AP/dual credit does not count toward the ETAM course requirements, so mark it "not at TAMU". Use IP for in-progress classes.</p>
       <div class="quick" id="quick-add"></div>
       <table class="courses">
-        <thead><tr><th>Course</th><th>Grade</th><th>Credit hours</th><th>Taken at TAMU</th><th></th></tr></thead>
+        <thead><tr><th>Course</th><th>Grade</th><th>Expected (if IP)</th><th>Credit hours</th><th>Taken at TAMU</th><th></th></tr></thead>
         <tbody id="course-rows"></tbody>
       </table>
       <button type="button" class="ghost" id="add-course">+ Add class</button>

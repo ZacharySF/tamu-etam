@@ -66,3 +66,19 @@ def test_course_hours_are_accepted_and_bounded():
     assert client.post("/api/predict", json=ok).status_code == 200
     bad = body(courses=COURSES + [{"code": "HIST 105", "grade": "A", "hours": 12}])
     assert client.post("/api/predict", json=bad).status_code == 422
+
+
+def test_project_gpa_endpoint_from_expected_grades():
+    res = client.post("/api/project-gpa", json={
+        "current_gpa": 3.6, "current_hours": 15,
+        "planned": [{"code": "MATH 152", "expected": "B"}, {"code": "PHYS 206", "expected": "A"}],
+    }).json()
+    assert res["term_hours"] == 7
+    assert res["term_gpa"] == pytest.approx(24 / 7)
+    assert res["cum_gpa"] == pytest.approx((3.6 * 15 + 24) / 22)
+
+
+def test_project_gpa_endpoint_from_guessed_term_gpa():
+    res = client.post("/api/project-gpa", json={"current_gpa": 3.5, "current_hours": 15,
+                                                "term_gpa": 3.0, "term_hours": 15}).json()
+    assert res["cum_gpa"] == pytest.approx(3.25)

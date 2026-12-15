@@ -17,6 +17,10 @@ header #cohort_growth { width: 120px; padding: 6px 10px; border-radius: 8px; bor
 #cohort-note { max-width: 720px; }
 table.courses .c-hours { width: 72px; padding: 8px 10px; border: 1px solid #cfc8c8; border-radius: 8px; }
 label.toggle { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 12px; }
+details.project { margin-top: 16px; padding: 12px 14px; border: 1px dashed #cfc8c8; border-radius: 10px; }
+details.project summary { cursor: pointer; font-weight: 600; color: var(--maroon); }
+details.project .grid { margin-top: 12px; }
+details.project .status { display: block; margin-top: 8px; }
 body { margin: 0; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
 header { background: var(--maroon); color: #fff; padding: 28px 0 22px; }

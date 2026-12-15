@@ -173,10 +173,18 @@ def test_model_reproduces_published_holistic_rates_over_the_applicant_pool():
     # Averaged over the non-auto pool (GPA percentile and application strength ~ N(0,1)),
     # each major's 1st-choice probability must equal the rate it was calibrated to.
     from statistics import NormalDist
-    from etam_predictor.model import holistic_first_probability
+    from etam_predictor.model import cutoff_volatility, holistic_first_probability
     rates = holistic_rates("spring-2027")
     grid = [NormalDist().inv_cdf((i + 0.5) / 60) for i in range(60)]
     for major in ("MEEN", "AERO", "ELEN", "CHEN"):
         rate = rates[major].first
-        avg = sum(holistic_first_probability(zg, za, rate) for zg in grid for za in grid) / len(grid) ** 2
+        vol = cutoff_volatility()[major]
+        avg = sum(holistic_first_probability(zg, za, rate, vol) for zg in grid for za in grid) / len(grid) ** 2
         assert avg == pytest.approx(rate, abs=0.02), major
+
+
+def test_majors_that_jumped_between_years_get_wider_cutoff_uncertainty():
+    from etam_predictor.model import cutoff_volatility
+    vol = cutoff_volatility()
+    assert vol["ELEN"] > vol["CPEN"] > vol["MEEN"]
+    assert vol["AERO"] < vol["NUEN"]
