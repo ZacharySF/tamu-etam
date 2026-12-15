@@ -11,6 +11,17 @@ PASSING = {"A", "B", "C"}
 IN_PROGRESS = "IP"
 AUTO_ENTRY_GPA = 3.75
 MIN_GPA = 2.0
+GRADE_POINTS = {"A": 4, "B": 3, "C": 2, "D": 1, "F": 0}
+UNKNOWN_HOURS = 3
+
+# Credit hours from catalog.tamu.edu course descriptions (retrieved 2026-12-15).
+# MATH 253 is absent from the current catalog, so its hours must be entered.
+CREDIT_HOURS: dict[str, float] = {
+    "ENGR 102": 2, "ENGR 216": 2, "PHYS 216": 2, "ENGR 217": 2, "PHYS 217": 2,
+    "PHYS 206": 3, "PHYS 207": 3, "CHEM 107": 3, "CHEM 117": 1, "CHEM 119": 4, "CHEM 120": 4,
+    "MATH 150": 4, "MATH 151": 4, "MATH 152": 4, "MATH 251": 3, "MATH 304": 3, "MATH 308": 3,
+    "CSCE 120": 3, "CSCE 121": 4, "CSCE 222": 3, "STAT 211": 3,
+}
 
 # Each group lists options; each option lists alternatives; each alternative is a set of
 # courses that must all be completed. Two options per group are required.
@@ -48,10 +59,26 @@ class Course:
     code: str
     grade: str
     at_tamu: bool = True
+    hours: float | None = None  # None: catalog value when known
 
     def __post_init__(self):
         object.__setattr__(self, "code", normalize_code(self.code))
         object.__setattr__(self, "grade", self.grade.strip().upper())
+        if self.hours is None:
+            object.__setattr__(self, "hours", CREDIT_HOURS.get(self.code))
+
+    @property
+    def gpa_hours(self) -> float:
+        return self.hours if self.hours is not None else UNKNOWN_HOURS
+
+
+def listed_gpa(courses: list[Course]) -> tuple[float | None, float]:
+    """Hours-weighted GPA over letter-graded TAMU courses (no AP/transfer, IP, or S/U)."""
+    graded = [c for c in courses if c.at_tamu and c.grade in GRADE_POINTS]
+    hours = sum(c.gpa_hours for c in graded)
+    if not hours:
+        return None, 0
+    return sum(GRADE_POINTS[c.grade] * c.gpa_hours for c in graded) / hours, hours
 
 
 @dataclass

@@ -59,3 +59,10 @@ def test_judge_rejects_oversized_upload(monkeypatch):
 def test_predict_reports_the_cohort_growth_it_used():
     res = client.post("/api/predict", json=body(cohort_growth=0.15)).json()
     assert res["cohort_growth"] == 0.15
+
+
+def test_course_hours_are_accepted_and_bounded():
+    ok = body(courses=COURSES + [{"code": "HIST 105", "grade": "A", "hours": 3}])
+    assert client.post("/api/predict", json=ok).status_code == 200
+    bad = body(courses=COURSES + [{"code": "HIST 105", "grade": "A", "hours": 12}])
+    assert client.post("/api/predict", json=bad).status_code == 422

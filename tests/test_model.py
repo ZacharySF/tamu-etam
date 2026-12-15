@@ -126,3 +126,21 @@ def test_cohort_growth_hurts_holistic_odds_but_not_automatic_entry():
 def test_cohort_growth_outside_plausible_range_is_rejected():
     with pytest.raises(ValueError):
         predict(applicant(), "spring-2027", cohort_growth=0.9)
+
+
+def test_major_weighted_gpa_weights_key_courses_by_credit_hours():
+    courses = COURSES + [Course("PHYS 216", "A")]
+    courses = [c for c in courses if c.code not in ("ENGR 216", "PHYS 206", "MATH 152")]
+    courses = [Course("MATH 151", "C") if c.code == "MATH 151" else c for c in courses]
+    pred = predict(applicant(courses=courses + [Course("ENGR 216", "IP"), Course("PHYS 206", "IP"), Course("MATH 152", "IP")]),
+                   "spring-2027")
+    # MEEN key courses graded: PHYS 216 A (2 h), MATH 151 C (4 h) -> 16/6, not the unweighted 3.0.
+    assert pred.choices[0].effective_gpa == pytest.approx(0.75 * 3.4 + 0.25 * 16 / 6, abs=1e-3)
+
+
+def test_warns_when_entered_gpa_disagrees_with_listed_classes():
+    many = COURSES + [Course("CHEM 120", "A"), Course("HIST 105", "A"), Course("ENGL 104", "A")]
+    pred = predict(applicant(cum_gpa=2.5, courses=many), "spring-2027")
+    assert any("listed classes" in w for w in pred.warnings)
+    assert pred.listed_gpa == pytest.approx(103 / 29)  # 19 h listed core + CHEM 120 (4) + HIST/ENGL (3 h each, default)
+    assert not any("listed classes" in w for w in predict(applicant(cum_gpa=3.5, courses=many), "spring-2027").warnings)

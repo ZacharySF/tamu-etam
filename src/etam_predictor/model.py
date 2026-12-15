@@ -19,10 +19,11 @@ from math import sqrt
 from statistics import NormalDist
 
 from .judge import Judgment
-from .rules import AutoEntry, Course, Eligibility, check_auto_entry, check_eligibility
+from .rules import AutoEntry, Course, Eligibility, check_auto_entry, check_eligibility, listed_gpa
 
 N = NormalDist()
-GRADE_POINTS = {"A": 4, "B": 3, "C": 2, "D": 1, "F": 0}
+GPA_MISMATCH = 0.15
+GPA_MISMATCH_MIN_HOURS = 12
 CHEM_HEAVY = {"BMEN", "CHEN", "MSEN"}
 LOW_DATA_APPLICANTS = 15
 
@@ -133,6 +134,8 @@ class Prediction:
     first_choice_range: tuple[float, float] | None
     application_assumed_average: bool
     cohort_growth: float
+    listed_gpa: float | None
+    listed_hours: float
     warnings: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
 
@@ -159,12 +162,11 @@ def _gpa_z(gpa: float, pool: dict) -> float:
 
 def _effective_gpa(applicant: Applicant, family: str, assumptions: dict) -> float:
     relevant = set(assumptions["relevant_courses"][family])
-    points = [GRADE_POINTS[c.grade] for c in applicant.courses
-              if c.at_tamu and c.code in relevant and c.grade in GRADE_POINTS]
-    if not points:
+    key_gpa, _ = listed_gpa([c for c in applicant.courses if c.code in relevant])
+    if key_gpa is None:
         return applicant.cum_gpa
     blend = assumptions["relevant_course_blend"]
-    return (1 - blend) * applicant.cum_gpa + blend * (sum(points) / len(points))
+    return (1 - blend) * applicant.cum_gpa + blend * key_gpa
 
 
 def _has_chem_8_hours(courses: list[Course]) -> bool:
@@ -193,6 +195,11 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     )
 
     warnings: list[str] = []
+    gpa_from_list, list_hours = listed_gpa(applicant.courses)
+    if (gpa_from_list is not None and list_hours >= GPA_MISMATCH_MIN_HOURS
+            and abs(gpa_from_list - applicant.cum_gpa) > GPA_MISMATCH):
+        warnings.append(f"Your listed classes compute to a {gpa_from_list:.2f} GPA over {list_hours:g} hours, but you entered "
+                        f"{applicant.cum_gpa:.2f}. The prediction uses the GPA you entered; fix whichever is wrong.")
     if elig.status == "pending":
         warnings.append("Odds assume every in-progress course finishes with a C or better and your GPA ends where you entered it.")
     for code in applicant.choices:
@@ -268,7 +275,7 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
         "TAMU does not publish holistic-review weights. GPA is weighted most, then application strength; "
         "the GPA spread of non-auto applicants is an assumption.",
         f"Major-weighted GPA = {1 - a['relevant_course_blend']:.0%} cumulative GPA + {a['relevant_course_blend']:.0%} your "
-        "average grade in that major's key courses (e.g. PHYS 206 and MATH for MEEN), unweighted by credit hours.",
+        "hours-weighted average grade in that major's key courses (e.g. PHYS 206 and MATH for MEEN), using catalog credit hours.",
         f"Outside automatic entry nothing is treated as certain: cutoffs move between cycles (ELEN's placement rate fell "
         f"from 92% to 42% in one year), and no major's rate is taken above {a['rate_ceiling']:.0%}.",
         "The real application includes three essays this tool does not read; the resume/portfolio score stands in for them.",
@@ -276,4 +283,4 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
         "means placement in whichever listed major still has room.",
     ]
     return Prediction(cycle, cfg["label"], elig, auto, results, max(0.0, unresolved), first_range,
-                      applicant.judgment is None, growth, warnings, assumptions)
+                      applicant.judgment is None, growth, gpa_from_list, list_hours, warnings, assumptions)

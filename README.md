@@ -44,6 +44,10 @@ estimate is shown as a range.
    through the ranked choices by Monte Carlo.
 3. Cycles: `spring-2027` blends Spring 2026 (75%) and Spring 2025 (25%); `fall-2026` uses Fall 2025,
    smoothed toward spring rates.
+   Each class carries credit hours (catalog values prefilled in `rules.CREDIT_HOURS`; unknown
+   courses count as 3 unless entered). The major-weighted GPA is 75% entered cumulative GPA + 25% the
+   hours-weighted grade in that major's key courses, and the app warns when the GPA computed from
+   12+ listed hours differs from the entered GPA by more than 0.15.
 4. **Cohort size:** each cycle has a default `cohort_growth` (Spring 2027: +2%, from TAMU freshman
    classes of 12,124 / 12,484 / 12,645 in fall 2024–2026; no engineering-specific count is public).
    Growth scales applicants and automatic entries while each major's seats stay fixed, so auto-entry

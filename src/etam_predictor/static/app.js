@@ -17,8 +17,20 @@ function addCourse(code = "", grade = "A", atTamu = true) {
   tr.innerHTML = `
     <td><input type="text" class="c-code" placeholder="MATH 151" value="${esc(code)}" maxlength="9"></td>
     <td><select class="c-grade">${GRADES.map((g) => `<option${g === grade ? " selected" : ""}>${g}</option>`).join("")}</select></td>
+    <td><input type="number" class="c-hours" min="0.5" max="6" step="0.5" placeholder="3"></td>
     <td><input type="checkbox" class="c-tamu"${atTamu ? " checked" : ""}></td>
     <td><button type="button" class="remove" aria-label="Remove">×</button></td>`;
+  const codeEl = tr.querySelector(".c-code");
+  const hoursEl = tr.querySelector(".c-hours");
+  // Fill catalog hours until the user types their own.
+  const fill = () => {
+    if (hoursEl.dataset.edited) return;
+    const key = codeEl.value.toUpperCase().replace(/^\s*([A-Z]{4})\s*-?\s*(\d{3})\s*$/, "$1 $2");
+    hoursEl.value = meta.credit_hours[key] ?? "";
+  };
+  codeEl.addEventListener("input", fill);
+  hoursEl.addEventListener("input", () => { hoursEl.dataset.edited = "1"; });
+  fill();
   tr.querySelector(".remove").onclick = () => tr.remove();
   $("course-rows").appendChild(tr);
 }
@@ -48,6 +60,7 @@ function collect() {
       code: tr.querySelector(".c-code").value.trim(),
       grade: tr.querySelector(".c-grade").value,
       at_tamu: tr.querySelector(".c-tamu").checked,
+      hours: tr.querySelector(".c-hours").value === "" ? null : parseFloat(tr.querySelector(".c-hours").value),
     }))
     .filter((c) => c.code);
   return {
@@ -143,7 +156,8 @@ function renderResults(r) {
     ${rows}${unresolved}
     ${r.warnings.length ? `<h3>Watch out</h3>${list(r.warnings, "warnings")}` : ""}
     <div class="cols">
-      <div><h3>Eligibility checklist</h3><ul class="checklist">${groups}</ul>${list(e.issues)}</div>
+      <div><h3>Eligibility checklist</h3><ul class="checklist">${groups}</ul>${list(e.issues)}
+        <p class="meta">${r.listed_gpa === null ? "No letter-graded TAMU classes listed yet." : `GPA from your listed classes: <strong>${r.listed_gpa.toFixed(2)}</strong> over ${r.listed_hours} credit hours (blank hours count as 3). You entered ${collect().cum_gpa.toFixed(2)}.`}</p></div>
       <div><h3>Automatic entry</h3>${list(r.auto_entry.reasons)}</div>
     </div>
     <h3>How this estimate works</h3>${list(r.assumptions)}`;

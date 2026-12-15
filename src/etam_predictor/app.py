@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from .judge import Judgment, JudgeBackendError, JudgeError, extract_text, judge_documents, select_backend
 from .model import Applicant, Prediction, load_data, predict
-from .rules import Course
+from .rules import CREDIT_HOURS, Course
 
 MAX_FILES = 4
 MAX_FILE_BYTES = 8 * 1024 * 1024
@@ -20,6 +20,7 @@ class CourseIn(BaseModel):
     code: str = Field(max_length=12)
     grade: Literal["A", "B", "C", "D", "F", "S", "U", "I", "Q", "W", "IP"]
     at_tamu: bool = True
+    hours: float | None = Field(default=None, ge=0.5, le=6)
 
 
 class JudgmentIn(BaseModel):
@@ -66,6 +67,7 @@ def meta() -> dict:
         "sources": data["sources"],
         "retrieved": data["retrieved"],
         "judge_available": select_backend() is not None,
+        "credit_hours": CREDIT_HOURS,
     }
 
 
@@ -76,7 +78,7 @@ def predict_endpoint(body: PredictIn) -> dict:
     if cycle not in data["cycles"]:
         raise HTTPException(422, f"Unknown cycle {cycle!r}")
     try:
-        courses = [Course(c.code, c.grade, c.at_tamu) for c in body.courses]
+        courses = [Course(c.code, c.grade, c.at_tamu, c.hours) for c in body.courses]
         judgment = Judgment(body.judgment.overall, body.judgment.major_fit) if body.judgment else None
         applicant = Applicant(
             cum_gpa=body.cum_gpa, term_gpa=body.term_gpa, courses=courses, choices=body.choices,

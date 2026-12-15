@@ -1,4 +1,6 @@
-from etam_predictor.rules import Course, check_auto_entry, check_eligibility
+import pytest
+
+from etam_predictor.rules import Course, check_auto_entry, check_eligibility, listed_gpa
 
 FULL_SET = [
     Course("ENGR 102", "A"),
@@ -97,3 +99,28 @@ def test_auto_entry_is_pending_while_eligibility_is_pending():
     courses = [c if c.code != "MATH 152" else Course("MATH 152", "IP") for c in FULL_SET]
     elig = check_eligibility(courses, 3.9, 3.9)
     assert auto(elig).status == "pending"
+
+
+def test_course_hours_default_from_catalog_and_can_be_overridden():
+    assert Course("MATH 151", "A").hours == 4
+    assert Course("chem117", "A").hours == 1
+    assert Course("ENGR 102", "A").hours == 2
+    assert Course("HIST 105", "A").hours is None
+    assert Course("HIST 105", "A", hours=3).hours == 3
+
+
+def test_listed_gpa_is_hours_weighted_over_graded_tamu_courses():
+    courses = [Course("MATH 151", "A"), Course("CHEM 117", "C"), Course("PHYS 206", "IP"),
+               Course("MATH 152", "A", at_tamu=False), Course("ENGR 102", "S")]
+    gpa, hours = listed_gpa(courses)
+    assert gpa == pytest.approx((4 * 4 + 2 * 1) / 5)
+    assert hours == 5
+
+
+def test_listed_gpa_counts_unknown_hours_as_three():
+    gpa, hours = listed_gpa([Course("HIST 105", "A"), Course("CHEM 117", "C")])
+    assert hours == 4 and gpa == pytest.approx((12 + 2) / 4)
+
+
+def test_listed_gpa_is_none_without_graded_courses():
+    assert listed_gpa([Course("MATH 151", "IP")]) == (None, 0)
