@@ -69,3 +69,18 @@ def test_non_json_response_is_an_error():
         parse_judgment("I cannot evaluate this document.", MAJORS)
     with pytest.raises(JudgeError):
         parse_judgment('{"major_fit": {}}', MAJORS)
+
+
+def test_auto_backend_prefers_api_key_then_omp_then_claude(monkeypatch):
+    from etam_predictor import judge
+    monkeypatch.delenv("ETAM_JUDGE_BACKEND", raising=False)
+    monkeypatch.delenv("ETAM_JUDGE_MODEL", raising=False)
+    monkeypatch.setattr(judge.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert judge.select_backend().name == "omp"
+    monkeypatch.setattr(judge.shutil, "which", lambda name: "/bin/claude" if name == "claude" else None)
+    assert judge.select_backend().name == "claude-cli"
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    assert judge.select_backend().name == "anthropic"
+    monkeypatch.setenv("ETAM_JUDGE_BACKEND", "claude-cli")
+    assert judge.select_backend().name == "claude-cli"

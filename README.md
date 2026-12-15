@@ -23,8 +23,9 @@ Backend selection (`judge.select_backend`):
 | Setting | Effect |
 |---|---|
 | `ANTHROPIC_API_KEY` | Anthropic Messages API (preferred when set) |
+| `omp` on `PATH` | `omp -p --no-tools` (uses omp's stored login), run in an empty temp directory |
 | logged-in `claude` CLI on `PATH` | `claude -p`, run in an empty temp directory |
-| `ETAM_JUDGE_BACKEND=anthropic\|claude-cli` | force one backend |
+| `ETAM_JUDGE_BACKEND=anthropic\|omp\|claude-cli` | force one backend (auto order is as listed) |
 | `ETAM_JUDGE_MODEL` | model id (API default `claude-sonnet-4-5`) |
 
 Without a backend the predictor still works; the application is assumed average and the first-choice

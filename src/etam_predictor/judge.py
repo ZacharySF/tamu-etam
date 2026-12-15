@@ -205,12 +205,37 @@ class ClaudeCliBackend:
         return out.get("result", "")
 
 
+class OmpCliBackend:
+    name = "omp"
+
+    def __init__(self, binary: str, model: str | None):
+        self.binary, self.model = binary, model
+
+    def complete(self, prompt: str) -> str:
+        # --no-tools: uploaded text cannot make the agent read files or run commands.
+        cmd = [self.binary, "-p", "--no-tools"]
+        if self.model:
+            cmd += ["--model", self.model]
+        with tempfile.TemporaryDirectory() as cwd:
+            try:
+                proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
+                                      cwd=cwd, timeout=240)
+            except subprocess.TimeoutExpired as exc:
+                raise JudgeBackendError("omp CLI timed out.") from exc
+        if proc.returncode != 0:
+            raise JudgeBackendError(f"omp CLI failed: {(proc.stderr or proc.stdout)[-300:]}")
+        return proc.stdout
+
+
+
 def select_backend():
     choice = os.environ.get("ETAM_JUDGE_BACKEND", "").strip()
     model = os.environ.get("ETAM_JUDGE_MODEL") or None
     key = os.environ.get("ANTHROPIC_API_KEY")
     if choice in ("", "anthropic") and key:
         return AnthropicBackend(key, model or "claude-sonnet-4-5")
+    if choice in ("", "omp") and (binary := shutil.which("omp")):
+        return OmpCliBackend(binary, model)
     if choice in ("", "claude-cli") and (binary := shutil.which("claude")):
         return ClaudeCliBackend(binary, model)
     return None
