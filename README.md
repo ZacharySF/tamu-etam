@@ -12,17 +12,23 @@ uv run etam-predictor          # http://127.0.0.1:8000  (HOST / PORT env vars ov
 uv run pytest
 ```
 
-The UI is a six-step wizard (Cycle → Record → Classes → Majors → Application → Results) styled after
-rika!/kitty (flat near-black surfaces, hairlines, TeX Gyre Heros, pill chips, glide motion) in Texas A&M
-maroon with Aggie red for the primary action. TeX Gyre Heros is bundled under the GUST Font License
-(`static/fonts/SOURCE.txt`).
+The UI is a six-step wizard (Cycle → Record → Classes → Majors → Application → Results) in an
+"Aggie dither" style: cram's ordered-dither dots (a still page field and a living band behind step
+titles, `static/dither.js`) and Geist Pixel titles, with rika!/kitty's panes, pill chips, tile washes,
+goal rings and Rika's ring-and-core mark (the AI loading screen), in Texas A&M maroon. Fonts (Geist
+Mono, Geist Pixel, Hanken Grotesk) are bundled under the SIL OFL (`static/fonts/LICENSE-*.txt`).
 
 ## AI judge
 
-The judge reads typed/pasted achievements (`text` form field, up to 20,000 characters) and/or
-PDF, DOCX, TXT or MD uploads (text only; scanned PDFs lose content) and scores six
+The judge reads typed achievements (`text` form field, up to 20,000 characters), pasted or uploaded
+images (PNG/JPG/WebP/GIF, detected by content; screenshots of a resume work), and PDF, DOCX, TXT or MD
+files (text only; scanned PDFs have no text, so paste a screenshot instead), and scores six
 evidence dimensions plus fit per ranked major. It never writes essays: TAMU treats AI-written ETAM
 essays as an Honor Code matter.
+
+On the Application step, Ctrl+V of an image (or dropping files on the box) adds it as an attachment.
+Images go to omp as `@file` attachments (tools still disabled) or to the Anthropic API as image blocks;
+the claude CLI backend cannot read images with tools disabled and says so.
 
 Backend selection (`judge.select_backend`):
 

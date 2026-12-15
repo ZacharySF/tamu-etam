@@ -93,3 +93,35 @@ def test_overall_is_derived_from_dimension_scores_not_the_models_headline():
     import json as _json
     j = parse_judgment(_json.dumps({"overall": 95, "major_fit": {}, "dimensions": dims}), MAJORS)
     assert j.overall == 50
+
+
+PNG_1x1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+
+
+def test_images_are_recognised_by_content_not_just_extension():
+    from etam_predictor.judge import image_mime
+    assert image_mime("resume.png", PNG_1x1) == "image/png"
+    assert image_mime("screenshot", PNG_1x1) == "image/png"  # pasted images may have no extension
+    assert image_mime("resume.png", b"not an image") is None
+    assert image_mime("notes.txt", b"hello") is None
+
+
+def test_omp_backend_attaches_images_as_files(tmp_path):
+    # A stand-in omp binary that reports which @attachments it received and whether they exist.
+    import json as _json
+    import stat
+    from etam_predictor.judge import OmpCliBackend
+    fake = tmp_path / "omp"
+    fake.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys, os, json\n"
+        "atts = [a[1:] for a in sys.argv[1:] if a.startswith('@')]\n"
+        "sys.stdin.read()\n"
+        "print(json.dumps({'overall': 50, 'atts': atts, 'exist': [os.path.exists(a) for a in atts],\n"
+        "                  'no_tools': '--no-tools' in sys.argv}))\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    out = _json.loads(OmpCliBackend(str(fake), None).complete("prompt", [("shot.png", PNG_1x1, "image/png")]))
+    assert out["no_tools"] is True
+    assert len(out["atts"]) == 1 and out["atts"][0].endswith(".png") and out["exist"] == [True]

@@ -6,7 +6,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .judge import Judgment, JudgeBackendError, JudgeError, extract_text, judge_documents, select_backend
+from .judge import Judgment, JudgeBackendError, JudgeError, extract_text, image_mime, judge_documents, select_backend
 from .model import Applicant, Prediction, load_data, predict
 from .rules import CREDIT_HOURS, Course, planned_term_gpa, project_gpa
 
@@ -150,16 +150,24 @@ def judge_endpoint(files_in: list[UploadFile] = File(default=[], alias="files"),
     if backend is None:
         raise HTTPException(503, "No AI judge configured: set ANTHROPIC_API_KEY, or install omp or log in to the claude CLI.")
     try:
-        documents = [(name, extract_text(name, content)) for name, content in uploads]
+        documents: list[tuple[str, str]] = []
+        images: list[tuple[str, bytes, str]] = []
+        for name, content in uploads:
+            if mime := image_mime(name, content):
+                images.append((name, content, mime))
+            else:
+                documents.append((name, extract_text(name, content)))
         if text.strip():
             documents.append(("typed-by-student.txt", text.strip()))
-        judgment = judge_documents(documents, {c: f"{known[c]['name']} ({known[c]['campus']})" for c in codes}, backend)
+        judgment = judge_documents(documents, {c: f"{known[c]['name']} ({known[c]['campus']})" for c in codes},
+                                   backend, images)
     except JudgeBackendError as exc:
         raise HTTPException(502, str(exc)) from exc
     except JudgeError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"judgment": asdict(judgment), "backend": backend.name,
-            "characters_read": {name: len(text) for name, text in documents}}
+            "characters_read": {name: len(body) for name, body in documents},
+            "images_read": [name for name, _, _ in images]}
 
 
 app.mount("/", StaticFiles(directory=str(files("etam_predictor").joinpath("static")), html=True), name="static")

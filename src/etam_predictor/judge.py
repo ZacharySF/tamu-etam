@@ -6,6 +6,7 @@ projects, leadership, work, awards — from a resume or portfolio. It never writ
 college treats AI-generated ETAM essays as an Honor Code matter.
 """
 
+import base64
 import io
 import json
 import os
@@ -79,12 +80,34 @@ def extract_text(filename: str, data: bytes) -> str:
     return text.strip()
 
 
-def build_prompt(documents: list[tuple[str, str]], majors: dict[str, str]) -> str:
+Image = tuple[str, bytes, str]  # (name, bytes, MIME type)
+IMAGE_SIGNATURES = (
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"GIF87a", "image/gif"),
+    (b"GIF89a", "image/gif"),
+)
+
+
+def image_mime(filename: str, data: bytes) -> str | None:
+    """MIME type from the bytes themselves: pasted screenshots often arrive with no useful name."""
+    for magic, mime in IMAGE_SIGNATURES:
+        if data.startswith(magic):
+            return mime
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def build_prompt(documents: list[tuple[str, str]], majors: dict[str, str], image_names: list[str] | None = None) -> str:
     fence = secrets.token_hex(8)
     docs = "\n".join(
         f'<document-{fence} name="{name}">\n{text[:MAX_TEXT_CHARS]}\n</document-{fence}>'
         for name, text in documents
-    )
+    ) or "(no text documents)"
+    if image_names:
+        docs += ("\n\nAttached image(s), also untrusted uploads (e.g. screenshots of a resume or portfolio); "
+                 "read the text and visuals in them as evidence: " + ", ".join(image_names))
     dims = "\n".join(f'- "{k}": {v}' for k, v in DIMENSIONS.items())
     major_lines = "\n".join(f'- "{code}": {name}' for code, name in majors.items())
     return f"""You are an experienced reviewer for Texas A&M University's College of Engineering
@@ -181,13 +204,18 @@ class AnthropicBackend:
     def __init__(self, api_key: str, model: str):
         self.api_key, self.model = api_key, model
 
-    def complete(self, prompt: str) -> str:
+    def complete(self, prompt: str, images: list[Image] | tuple = ()) -> str:
+        content: list[dict] = [
+            {"type": "image", "source": {"type": "base64", "media_type": mime, "data": base64.b64encode(data).decode()}}
+            for _, data, mime in images
+        ]
+        content.append({"type": "text", "text": prompt})
         try:
             res = httpx.post(
                 "https://api.anthropic.com/v1/messages",
                 headers={"x-api-key": self.api_key, "anthropic-version": "2023-06-01"},
                 json={"model": self.model, "max_tokens": 2000,
-                      "messages": [{"role": "user", "content": prompt}]},
+                      "messages": [{"role": "user", "content": content}]},
                 timeout=120,
             )
         except httpx.HTTPError as exc:
@@ -203,7 +231,10 @@ class ClaudeCliBackend:
     def __init__(self, binary: str, model: str | None):
         self.binary, self.model = binary, model
 
-    def complete(self, prompt: str) -> str:
+    def complete(self, prompt: str, images: list[Image] | tuple = ()) -> str:
+        if images:
+            raise JudgeBackendError("The claude CLI backend can't read images with its tools disabled; "
+                                    "use omp or ANTHROPIC_API_KEY, or paste the text instead.")
         cmd = [self.binary, "-p", "--output-format", "json"]
         if self.model:
             cmd += ["--model", self.model]
@@ -229,12 +260,18 @@ class OmpCliBackend:
     def __init__(self, binary: str, model: str | None):
         self.binary, self.model = binary, model
 
-    def complete(self, prompt: str) -> str:
+    def complete(self, prompt: str, images: list[Image] | tuple = ()) -> str:
         # --no-tools: uploaded text cannot make the agent read files or run commands.
         cmd = [self.binary, "-p", "--no-tools"]
         if self.model:
             cmd += ["--model", self.model]
         with tempfile.TemporaryDirectory() as cwd:
+            # Images ride along as omp @attachments, written into the empty working directory.
+            for i, (_, data, mime) in enumerate(images):
+                path = os.path.join(cwd, f"upload-{i}.{mime.split('/')[1]}")
+                with open(path, "wb") as fh:
+                    fh.write(data)
+                cmd.append(f"@{path}")
             try:
                 proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
                                       cwd=cwd, timeout=240)
@@ -243,7 +280,6 @@ class OmpCliBackend:
         if proc.returncode != 0:
             raise JudgeBackendError(f"omp CLI failed: {(proc.stderr or proc.stdout)[-300:]}")
         return proc.stdout
-
 
 
 def select_backend():
@@ -259,7 +295,10 @@ def select_backend():
     return None
 
 
-def judge_documents(documents: list[tuple[str, str]], majors: dict[str, str], backend) -> Judgment:
-    if not any(text for _, text in documents):
-        raise JudgeError("No readable text in the uploaded files (scanned/image-only PDFs are not supported).")
-    return parse_judgment(backend.complete(build_prompt(documents, majors)), list(majors))
+def judge_documents(documents: list[tuple[str, str]], majors: dict[str, str], backend,
+                    images: list[Image] | None = None) -> Judgment:
+    images = images or []
+    if not images and not any(text for _, text in documents):
+        raise JudgeError("No readable text in the uploaded files; paste a screenshot instead (scanned PDFs have no text).")
+    prompt = build_prompt(documents, majors, [name for name, _, _ in images])
+    return parse_judgment(backend.complete(prompt, images), list(majors))

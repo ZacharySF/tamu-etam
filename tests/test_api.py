@@ -90,7 +90,7 @@ class _RecordingBackend:
     def __init__(self):
         self.prompts = []
 
-    def complete(self, prompt):
+    def complete(self, prompt, images=()):
         self.prompts.append(prompt)
         return '{"overall": 60, "major_fit": {}}'
 
@@ -115,3 +115,30 @@ def test_project_gpa_endpoint_rejects_prior_gpa_without_hours():
     assert "hours" in res.json()["detail"]
     ok = client.post("/api/project-gpa", json={"current_gpa": 2.583, "current_hours": 15, "term_gpa": 4.0, "term_hours": 15})
     assert ok.json()["cum_gpa"] == pytest.approx((2.583 * 15 + 60) / 30)
+
+
+PNG_1x1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+
+
+class _ImageRecordingBackend:
+    name = "fake"
+
+    def __init__(self):
+        self.calls = []
+
+    def complete(self, prompt, images=()):
+        self.calls.append((prompt, list(images)))
+        return '{"overall": 55, "major_fit": {}}'
+
+
+def test_judge_accepts_a_pasted_image_alone(monkeypatch):
+    backend = _ImageRecordingBackend()
+    monkeypatch.setattr(app_module, "select_backend", lambda: backend)
+    res = client.post("/api/judge", data={"majors": "MEEN,AERO,INEN"},
+                      files=[("files", ("pasted-image", PNG_1x1, "image/png"))])
+    assert res.status_code == 200
+    prompt, images = backend.calls[0]
+    assert len(images) == 1 and images[0][2] == "image/png"
+    assert "image" in prompt.lower()

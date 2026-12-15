@@ -1,4 +1,11 @@
+import { DotField, paintField } from "./dither.js";
+
 const $ = (id) => document.getElementById(id);
+// Tile leads per rank: Aggie red, coral, apricot, then rika!'s blossom and violet.
+const LEADS = ["#ff5a72", "#ff8a65", "#f7ba77", "#ff86b8", "#c9a3ff"];
+const MAX_ATTACHMENTS = 4;
+let band = null;
+let attachments = []; // {file, url}
 const GRADES = ["A", "B", "C", "D", "F", "IP", "S", "U", "I", "Q", "W"];
 const QUICK = ["ENGR 102", "ENGR 216", "CHEM 107", "CHEM 117", "CHEM 119", "CHEM 120", "PHYS 206",
   "PHYS 207", "MATH 151", "MATH 152", "MATH 251", "MATH 304", "CSCE 120", "CSCE 222"];
@@ -41,6 +48,8 @@ function renderRail() {
       ${i > reached ? "disabled" : ""}><span class="n">${i + 1}</span>${name}</button></li>`).join("");
   $("rail").querySelectorAll("button[data-go]").forEach((b) => { b.onclick = () => goTo(Number(b.dataset.go)); });
   $("rail").querySelector("[aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" });
+  $("progress").innerHTML = STEPS.map((_, i) => `<span class="${i < step ? "done" : i === step ? "now" : ""}"></span>`).join("");
+  band?.setEnergy(step === RESULTS ? 0.5 : 0.22);
 }
 
 function validate(from) {
@@ -218,6 +227,19 @@ async function runPredict() {
 
 const volatility = (v) => (v >= 0.8 ? "cutoff jumps a lot year to year" : v <= 0.6 ? "cutoff has been steady" : "cutoff moves moderately");
 
+// Concentric 270° goal rings (kitty HomeGoals): one per ranked choice, outermost first.
+function rings(choices) {
+  const size = 200, c = size / 2;
+  const arcs = choices.map((ch, i) => {
+    const r = 88 - i * 15;
+    const lead = LEADS[i % LEADS.length];
+    const len = Math.max(0.6, ch.probability * 75);
+    return `<circle class="track" cx="${c}" cy="${c}" r="${r}" stroke="${lead}" stroke-width="10" pathLength="100" stroke-dasharray="75 100" stroke-linecap="round" transform="rotate(135 ${c} ${c})"/>
+      <circle class="arc" cx="${c}" cy="${c}" r="${r}" stroke="${lead}" stroke-width="10" pathLength="100" stroke-dasharray="${len.toFixed(2)} 100" transform="rotate(135 ${c} ${c})"/>`;
+  }).join("");
+  return `<svg class="rings" viewBox="0 0 ${size} ${size}" role="img" aria-label="Odds for each ranked choice">${arcs}</svg>`;
+}
+
 function renderResults(r) {
   const e = r.eligibility;
   const unknown = $("courses_unknown").checked;
@@ -231,7 +253,7 @@ function renderResults(r) {
     big = "–";
     sub = "You can't be placed this cycle until the eligibility issues below are fixed.";
   } else if (r.auto_entry.status !== "no") {
-    big = "Auto";
+    big = "AUTO";
     sub = `Published policy places you in ${top.code}, your 1st choice, through automatic entry.`;
   } else {
     big = pct(top.probability);
@@ -240,24 +262,23 @@ function renderResults(r) {
       : "Includes your AI-judged application.";
   }
 
-  const rows = r.choices.map((c) => `
-    <div class="choice-row">
-      <div class="rank">${c.rank}</div>
-      <div>
-        <div class="name">${esc(c.code)} · ${esc(c.name)}${c.campus === "College Station" ? "" : ` (${esc(c.campus)})`}</div>
-        <div class="meta">${c.rank === 1 ? `Holistic 1st-choice placement ${pct(c.holistic_rate)}` : c.lower_choice_rate < 0.15 ? `Rarely takes students who rank it lower (${pct(c.lower_choice_rate)})` : `Takes lower-ranked applicants (${pct(c.lower_choice_rate)})`} · ${volatility(c.cutoff_volatility)}${c.low_data ? " · little data" : ""} · GPA used ${c.effective_gpa.toFixed(2)}</div>
-        <div class="bar-track"><span style="width:${(c.probability * 100).toFixed(1)}%"></span></div>
-      </div>
+  const tiles = r.choices.map((c, i) => `
+    <article class="tile" style="--lead:${LEADS[i % LEADS.length]};--i:${i}">
+      <header><span>${c.rank === 1 ? "1st choice" : c.rank === 2 ? "2nd choice" : c.rank === 3 ? "3rd choice" : `${c.rank}th choice`}${c.campus === "College Station" ? "" : ` · ${esc(c.campus)}`}</span><span class="rank">${c.rank}</span></header>
+      <div class="code">${esc(c.code)}</div>
+      <div class="name">${esc(c.name)}</div>
       <div class="pct">${pct(c.probability)}</div>
-    </div>`).join("");
+      <div class="meter"><span style="width:${Math.max(1, c.probability * 100).toFixed(1)}%"></span></div>
+      <div class="meta">${c.rank === 1 ? `Holistic 1st-choice placement ${pct(c.holistic_rate)}` : c.lower_choice_rate < 0.15 ? `Rarely takes students who rank it lower (${pct(c.lower_choice_rate)})` : `Takes lower-ranked applicants (${pct(c.lower_choice_rate)})`}<br>${volatility(c.cutoff_volatility)}${c.low_data ? " · little data" : ""} · GPA used ${c.effective_gpa.toFixed(2)}</div>
+    </article>`).join("");
   const unresolved = r.unresolved > 0.005 ? `
-    <div class="choice-row">
-      <div class="rank">–</div>
-      <div><div class="name">Not placed by these estimates</div>
-        <div class="meta">Historically every eligible applicant got some offer, usually in a listed major with room. Add a less competitive backup.</div>
-        <div class="bar-track"><span style="width:${(r.unresolved * 100).toFixed(1)}%;background:var(--faint)"></span></div></div>
+    <article class="tile unplaced" style="--i:${r.choices.length}">
+      <header><span>Not placed by these estimates</span></header>
       <div class="pct">${pct(r.unresolved)}</div>
-    </div>` : "";
+      <div class="meter"><span style="width:${(r.unresolved * 100).toFixed(1)}%"></span></div>
+      <div class="meta">Historically every eligible applicant got some offer, usually in a listed major with room. Add a less competitive backup.</div>
+    </article>` : "";
+  const legend = r.choices.map((c, i) => `<li style="--lead:${LEADS[i % LEADS.length]}"><i></i>${esc(c.code)} ${pct(c.probability)}</li>`).join("");
 
   const groups = Object.entries(e.groups).map(([name, g]) => {
     const state = g.met ? "var(--mint)" : g.done.length + g.pending.length >= g.needed || unknown ? "var(--amber)" : "var(--coral)";
@@ -270,12 +291,15 @@ function renderResults(r) {
 
   $("results").innerHTML = `
     <div class="hero" tabindex="-1">
-      <p class="kicker">Chance of your 1st choice · ${esc(top.code)} ${esc(top.name)}</p>
-      <h1 id="h-results" class="big">${big}</h1>
-      <p class="sub">${esc(sub)}</p>
-      <div class="chips">${chip(eligChip)}${chip(autoChip)}${chip(["maroon", `Pool ${r.cohort_growth >= 0 ? "+" : ""}${Math.round(r.cohort_growth * 100)}%`])}${chip(["maroon", r.cycle_label.split(" (")[0]])}</div>
+      <div>
+        <p class="kicker">Chance of your 1st choice · ${esc(top.code)} ${esc(top.name)}</p>
+        <h1 id="h-results" class="big">${big}</h1>
+        <p class="sub">${esc(sub)}</p>
+        <div class="chips">${chip(eligChip)}${chip(autoChip)}${chip(["maroon", `Pool ${r.cohort_growth >= 0 ? "+" : ""}${Math.round(r.cohort_growth * 100)}%`])}${chip(["maroon", r.cycle_label.split(" (")[0]])}</div>
+      </div>
+      <div>${rings(r.choices)}<ul class="legend">${legend}</ul></div>
     </div>
-    <div class="panel"><h2>Every choice</h2>${rows}${unresolved}</div>
+    <div class="tiles">${tiles}${unresolved}</div>
     ${r.warnings.length ? `<div class="panel"><h2>Watch out</h2>${listItems(r.warnings, "warn")}</div>` : ""}
     <div class="cols">
       <div class="panel"><h2>Eligibility</h2><ul class="checklist">${groups}</ul>${listItems(e.issues)}<p class="hint">${esc(listed)}</p></div>
@@ -289,7 +313,7 @@ function renderResults(r) {
 function renderJudgment(j, backend) {
   const dims = Object.entries(j.dimensions).map(([k, v]) => `
     <div><strong>${esc(k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</strong> <span class="meta">${v.score}/10</span>
-      <div class="bar-track"><span style="width:${v.score * 10}%"></span></div>
+      <div class="meter" style="--i:0"><span style="width:${v.score * 10}%"></span></div>
       <small>${esc(v.evidence)}</small></div>`).join("");
   const fits = Object.entries(j.major_fit).map(([c, s]) => `<li>${esc(c)}: ${s}/100</li>`).join("");
   const el = $("judgment");
@@ -308,12 +332,16 @@ function renderJudgment(j, backend) {
     </div>`;
 }
 
-// Full-screen wait while the AI judge runs; shows real elapsed time, not invented progress.
+// Full-screen wait while the AI judge runs: Rika's mark over a living dot band, real elapsed time only.
+let loadingBand = null;
 function showLoading() {
   const el = $("loading");
   const started = Date.now();
   const returnFocus = document.activeElement;
   el.hidden = false;
+  loadingBand ??= new DotField($("loading-band"), { energy: 0.9, pitch: 3 });
+  loadingBand.setEnergy(0.9);
+  band?.setEnergy(0.85);
   el.querySelector(".loading-card").setAttribute("tabindex", "-1");
   el.querySelector(".loading-card").focus();
   const tick = () => { $("loading-time").textContent = `${Math.floor((Date.now() - started) / 1000)} s`; };
@@ -322,18 +350,47 @@ function showLoading() {
   return () => {
     clearInterval(timer);
     el.hidden = true;
+    band?.setEnergy(0.25);
     returnFocus?.focus?.();
   };
 }
 
+/* ── Attachments: paste, drop or choose ───────────────────────────────── */
+
+function addAttachments(files) {
+  for (const file of files) {
+    if (attachments.length >= MAX_ATTACHMENTS) { setStatus("judge-status", `Up to ${MAX_ATTACHMENTS} files.`, true); break; }
+    // Pasted screenshots arrive as "image.png"; give each a distinct name.
+    const named = file.type.startsWith("image/") && /^image\.\w+$/.test(file.name)
+      ? new File([file], `pasted-screenshot-${attachments.length + 1}.${file.type.split("/")[1]}`, { type: file.type })
+      : file;
+    attachments.push({ file: named, url: named.type.startsWith("image/") ? URL.createObjectURL(named) : null });
+  }
+  renderThumbs();
+}
+
+function renderThumbs() {
+  const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  $("thumbs").innerHTML = attachments.map((a, i) => `
+    <li>${a.url ? `<img src="${a.url}" alt="">` : `<span class="doc">${esc((a.file.name.split(".").pop() || "doc").slice(0, 4).toUpperCase())}</span>`}
+      <span class="fname">${esc(a.file.name)}<span class="fsize">${kb(a.file.size)}</span></span>
+      <button type="button" class="remove" data-i="${i}" aria-label="Remove ${esc(a.file.name)}">×</button></li>`).join("");
+  $("thumbs").querySelectorAll(".remove").forEach((b) => {
+    b.onclick = () => {
+      const [gone] = attachments.splice(Number(b.dataset.i), 1);
+      if (gone.url) URL.revokeObjectURL(gone.url);
+      renderThumbs();
+    };
+  });
+}
+
 async function runJudge() {
-  const files = $("files").files;
   const typed = $("typed").value.trim();
   const choices = selectedChoices();
-  if (!files.length && !typed) { setStatus("judge-status", "Type your achievements or choose a file first.", true); return; }
+  if (!attachments.length && !typed) { setStatus("judge-status", "Type your achievements, paste a screenshot, or add a file first.", true); return; }
   if (choices.length < 3) { setStatus("judge-status", "Rank at least 3 majors first (step 4); the AI scores fit for each.", true); return; }
   const form = new FormData();
-  [...files].forEach((f) => form.append("files", f));
+  attachments.forEach((a) => form.append("files", a.file, a.file.name));
   if (typed) form.append("text", typed);
   form.append("majors", choices.join(","));
   setStatus("judge-status", "");
@@ -344,7 +401,8 @@ async function runJudge() {
     judgment = res.judgment;
     renderJudgment(judgment, res.backend);
     const chars = Object.values(res.characters_read).reduce((a, b) => a + b, 0);
-    setStatus("judge-status", chars < 300 ? "Very little text to judge; add more detail for a fairer score." : "Done. This score is now part of your odds.");
+    const sparse = chars < 300 && !res.images_read.length;
+    setStatus("judge-status", sparse ? "Very little to judge; add more detail for a fairer score." : "Done. This score is now part of your odds.");
     hide();
     $("judgment").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
@@ -358,6 +416,8 @@ async function runJudge() {
 /* ── Start ─────────────────────────────────────────────────────────────── */
 
 async function init() {
+  paintField($("field"));
+  band = new DotField($("band"), { energy: 0.22, pitch: 3 });
   meta = await api("/api/meta");
   const cycle = $("cycle");
   cycle.innerHTML = Object.entries(meta.cycles).map(([key, c]) => `<option value="${key}"${key === meta.default_cycle ? " selected" : ""}>${esc(c.label)}</option>`).join("");
@@ -383,10 +443,23 @@ async function init() {
     if (judgment) { judgment = null; $("judgment").hidden = true; setStatus("judge-status", "Majors changed: run the AI judge again for per-major fit."); }
   });
 
-  $("files").onchange = () => {
-    const names = [...$("files").files].map((f) => f.name);
-    $("file-list").textContent = names.length ? names.join(", ") : "PDF, DOCX, TXT or MD · up to 4 files";
-  };
+  $("files").onchange = () => { addAttachments([...$("files").files]); $("files").value = ""; };
+  // Paste anywhere on the Application step: images (and copied files) become attachments; plain text pastes normally.
+  document.addEventListener("paste", (ev) => {
+    if (step !== RESULTS - 1) return;
+    const files = [...(ev.clipboardData?.files || [])];
+    if (!files.length) return;
+    ev.preventDefault();
+    addAttachments(files);
+  });
+  const drop = $("drop");
+  drop.addEventListener("dragover", (ev) => { ev.preventDefault(); drop.classList.add("dragging"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
+  drop.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    drop.classList.remove("dragging");
+    addAttachments([...(ev.dataTransfer?.files || [])]);
+  });
   $("judge-btn").disabled = !meta.judge_available;
   if (!meta.judge_available) setStatus("judge-status", "AI judge unavailable: the server needs ANTHROPIC_API_KEY, omp, or a logged-in claude CLI.");
   $("judge-btn").onclick = runJudge;
