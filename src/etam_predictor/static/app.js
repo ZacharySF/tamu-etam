@@ -308,6 +308,24 @@ function renderJudgment(j, backend) {
     </div>`;
 }
 
+// Full-screen wait while the AI judge runs; shows real elapsed time, not invented progress.
+function showLoading() {
+  const el = $("loading");
+  const started = Date.now();
+  const returnFocus = document.activeElement;
+  el.hidden = false;
+  el.querySelector(".loading-card").setAttribute("tabindex", "-1");
+  el.querySelector(".loading-card").focus();
+  const tick = () => { $("loading-time").textContent = `${Math.floor((Date.now() - started) / 1000)} s`; };
+  tick();
+  const timer = setInterval(tick, 1000);
+  return () => {
+    clearInterval(timer);
+    el.hidden = true;
+    returnFocus?.focus?.();
+  };
+}
+
 async function runJudge() {
   const files = $("files").files;
   const typed = $("typed").value.trim();
@@ -318,15 +336,19 @@ async function runJudge() {
   [...files].forEach((f) => form.append("files", f));
   if (typed) form.append("text", typed);
   form.append("majors", choices.join(","));
-  setStatus("judge-status", "Reviewing… usually 15–30 seconds.");
+  setStatus("judge-status", "");
   $("judge-btn").disabled = true;
+  const hide = showLoading();
   try {
     const res = await api("/api/judge", { method: "POST", body: form });
     judgment = res.judgment;
     renderJudgment(judgment, res.backend);
     const chars = Object.values(res.characters_read).reduce((a, b) => a + b, 0);
     setStatus("judge-status", chars < 300 ? "Very little text to judge; add more detail for a fairer score." : "Done. This score is now part of your odds.");
+    hide();
+    $("judgment").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
+    hide();
     setStatus("judge-status", err.message, true);
   } finally {
     $("judge-btn").disabled = !meta.judge_available;

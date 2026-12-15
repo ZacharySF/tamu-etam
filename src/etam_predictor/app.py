@@ -118,8 +118,11 @@ def project_gpa_endpoint(body: ProjectIn) -> dict:
         raise HTTPException(422, str(exc)) from exc
     if term_gpa is None or not term_hours:
         raise HTTPException(422, "Give expected grades for this semester's classes, or a term GPA and hours.")
-    return {"term_gpa": term_gpa, "term_hours": term_hours,
-            "cum_gpa": project_gpa(body.current_gpa, body.current_hours, term_gpa, term_hours)}
+    try:
+        cum_gpa = project_gpa(body.current_gpa, body.current_hours, term_gpa, term_hours)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"term_gpa": term_gpa, "term_hours": term_hours, "cum_gpa": cum_gpa}
 
 
 MAX_TYPED_CHARS = 20_000

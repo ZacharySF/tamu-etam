@@ -71,13 +71,13 @@
       <summary>Predict my end-of-semester GPA</summary>
       <div class="grid">
         <label class="field">TAMU GPA so far <small>before this semester; blank if first</small>
-          <input id="p_current_gpa" type="number" min="0" max="4" step="0.01" placeholder="3.50">
+          <input id="p_current_gpa" type="number" min="0" max="4" step="0.01" placeholder="e.g. 3.50">
         </label>
         <label class="field">Graded hours so far
-          <input id="p_current_hours" type="number" min="0" max="200" step="1" placeholder="15">
+          <input id="p_current_hours" type="number" min="0" max="200" step="1" placeholder="e.g. 15">
         </label>
         <label class="field">Expected GPA this semester <small>if classes have no expected grades</small>
-          <input id="p_term_gpa" type="number" min="0" max="4" step="0.01" placeholder="3.30">
+          <input id="p_term_gpa" type="number" min="0" max="4" step="0.01" placeholder="e.g. 3.30">
         </label>
         <label class="field">Hours this semester
           <input id="p_term_hours" type="number" min="1" max="25" step="1" value="15">
@@ -160,6 +160,16 @@
     <button type="button" class="btn ghost" id="back-btn">Back</button>
     <span class="status" id="nav-status" role="status"></span>
     <button type="button" class="btn primary" id="next-btn">Next</button>
+  </div>
+</div>
+
+<div class="loading" id="loading" hidden role="alertdialog" aria-modal="true" aria-labelledby="loading-title" aria-describedby="loading-sub">
+  <div class="loading-card">
+    <div class="loading-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+    <h2 id="loading-title">Reviewing your application</h2>
+    <p id="loading-sub">The AI reads your evidence and scores it against Texas A&amp;M first-year engineering applicants. This usually takes 15 to 30 seconds.</p>
+    <div class="loading-track" aria-hidden="true"><span></span></div>
+    <p class="loading-time" id="loading-time" aria-live="off">0 s</p>
   </div>
 </div>
 <script src="app.js"></script>

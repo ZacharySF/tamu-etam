@@ -144,3 +144,10 @@ def test_planned_term_gpa_uses_expected_grades_and_catalog_hours():
     gpa, hours = planned_term_gpa([("MATH 152", "B", None), ("PHYS 206", "A", None), ("HIST 106", "A", 3)])
     assert hours == 10
     assert gpa == pytest.approx((12 + 12 + 12) / 10)
+
+
+def test_projected_gpa_refuses_a_prior_gpa_without_its_hours():
+    # A GPA so far with zero hours used to be silently ignored, replacing the record with the term guess.
+    from etam_predictor.rules import project_gpa
+    with pytest.raises(ValueError, match="hours"):
+        project_gpa(2.583, 0, 4.0, 15)

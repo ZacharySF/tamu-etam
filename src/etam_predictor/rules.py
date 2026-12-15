@@ -88,8 +88,10 @@ def planned_term_gpa(planned: list[tuple[str, str, float | None]]) -> tuple[floa
 
 def project_gpa(current_gpa: float | None, current_hours: float, term_gpa: float, term_hours: float) -> float:
     """Cumulative GPA after this semester; TAMU GPA is grade points over graded hours."""
-    if not current_hours or current_gpa is None:
-        return term_gpa
+    if current_gpa is None:
+        return term_gpa  # first semester: no record yet
+    if not current_hours:
+        raise ValueError("Enter your graded hours so far; a GPA without its hours can't be combined.")
     return (current_gpa * current_hours + term_gpa * term_hours) / (current_hours + term_hours)
 
 

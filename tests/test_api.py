@@ -107,3 +107,11 @@ def test_judge_accepts_typed_text_without_a_file(monkeypatch):
 def test_judge_needs_a_file_or_typed_text(monkeypatch):
     monkeypatch.setattr(app_module, "select_backend", lambda: _RecordingBackend())
     assert client.post("/api/judge", data={"majors": "MEEN,AERO,INEN", "text": "   "}).status_code == 422
+
+
+def test_project_gpa_endpoint_rejects_prior_gpa_without_hours():
+    res = client.post("/api/project-gpa", json={"current_gpa": 2.583, "term_gpa": 4.0, "term_hours": 15})
+    assert res.status_code == 422
+    assert "hours" in res.json()["detail"]
+    ok = client.post("/api/project-gpa", json={"current_gpa": 2.583, "current_hours": 15, "term_gpa": 4.0, "term_hours": 15})
+    assert ok.json()["cum_gpa"] == pytest.approx((2.583 * 15 + 60) / 30)
