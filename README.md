@@ -12,9 +12,15 @@ uv run etam-predictor          # http://127.0.0.1:8000  (HOST / PORT env vars ov
 uv run pytest
 ```
 
+The UI is a six-step wizard (Cycle → Record → Classes → Majors → Application → Results) styled after
+rika!/kitty (flat near-black surfaces, hairlines, TeX Gyre Heros, pill chips, glide motion) in Texas A&M
+maroon with Aggie red for the primary action. TeX Gyre Heros is bundled under the GUST Font License
+(`static/fonts/SOURCE.txt`).
+
 ## AI judge
 
-The judge reads PDF, DOCX, TXT or MD uploads (text only; scanned PDFs lose content) and scores six
+The judge reads typed/pasted achievements (`text` form field, up to 20,000 characters) and/or
+PDF, DOCX, TXT or MD uploads (text only; scanned PDFs lose content) and scores six
 evidence dimensions plus fit per ranked major. It never writes essays: TAMU treats AI-written ETAM
 essays as an Honor Code matter.
 

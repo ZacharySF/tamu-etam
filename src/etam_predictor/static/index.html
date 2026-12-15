@@ -3,50 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ETAM Placement Predictor · Texas A&amp;M Engineering</title>
+  <meta name="color-scheme" content="dark">
+  <title>ETAM Predictor · Texas A&amp;M Engineering</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <h1>ETAM Placement Predictor</h1>
-    <p class="sub">Your odds of entering each Texas A&amp;M engineering major through Entry to a Major, based on the published rules and official placement results.</p>
-    <label class="cycle">Application cycle
-      <select id="cycle"></select>
-    </label>
-    <p class="cycle-note" id="cycle-note"></p>
-    <label class="cycle">Applicant pool vs. last year's (%)
-      <input id="cohort_growth" type="number" step="1" min="-30" max="50">
-    </label>
-    <p class="cycle-note" id="cohort-note"></p>
+<header class="bar">
+  <div class="bar-inner">
+    <div class="brand"><span class="mark" aria-hidden="true">E</span><span class="word">etam<span class="dot">.</span>predictor</span></div>
+    <span class="chip" data-tone="maroon"><span class="chip-dot"></span>Texas A&amp;M Engineering · unofficial</span>
   </div>
+  <nav class="rail" aria-label="Steps"><ol id="rail"></ol></nav>
 </header>
 
 <main class="wrap">
-  <section class="card">
-    <h2>1. Your record</h2>
-    <div class="grid">
-      <label>Cumulative TAMU GPA <small>expected at the end of your application semester</small>
-        <input id="cum_gpa" type="number" min="0" max="4" step="0.01" value="3.40" required>
+  <!-- Step 1: cycle -->
+  <section class="step" data-step="0" aria-labelledby="h-cycle">
+    <h1 id="h-cycle">When are you applying?</h1>
+    <p class="lede">Your odds of entering each engineering major through Entry to a Major, from the published rules and official placement results.</p>
+    <div class="panel">
+      <label class="field">Application cycle
+        <select id="cycle"></select>
+        <small id="cycle-note"></small>
       </label>
-      <label>Term GPA <small>application semester</small>
-        <input id="term_gpa" type="number" min="0" max="4" step="0.01" value="3.40" required>
+      <label class="field narrow">Applicant pool vs. the comparison cycle (%)
+        <input id="cohort_growth" type="number" step="1" min="-30" max="50">
+        <small id="cohort-note"></small>
       </label>
-      <label>Semester you apply in
+    </div>
+  </section>
+
+  <!-- Step 2: record -->
+  <section class="step" data-step="1" aria-labelledby="h-record" hidden>
+    <h1 id="h-record">Your record</h1>
+    <p class="lede">GPA at the end of the semester you apply in. Not sure? Predict it below.</p>
+    <div class="panel grid">
+      <label class="field">Cumulative TAMU GPA
+        <input id="cum_gpa" type="number" min="0" max="4" step="0.01" value="3.40" inputmode="decimal">
+      </label>
+      <label class="field">Term GPA
+        <input id="term_gpa" type="number" min="0" max="4" step="0.01" value="3.40" inputmode="decimal">
+      </label>
+      <label class="field">Semester you apply in
         <select id="semester">
           <option value="2">2nd semester</option>
           <option value="3">3rd semester</option>
           <option value="4">4th semester (last chance)</option>
         </select>
       </label>
-      <label>First math course at TAMU
+      <label class="field">First math course at TAMU
         <select id="start_math">
           <option value="151+">MATH 151 or higher</option>
           <option value="150">MATH 150</option>
           <option value="other">Below MATH 150</option>
         </select>
       </label>
-      <label>Current campus
+      <label class="field">Current campus
         <select id="campus">
           <option>College Station</option>
           <option>Galveston</option>
@@ -54,75 +66,102 @@
         </select>
       </label>
     </div>
-    <details class="project" id="project-panel">
-      <summary>Don't know your end-of-semester GPA? Predict it</summary>
+
+    <details class="panel predict" id="project-panel">
+      <summary>Predict my end-of-semester GPA</summary>
       <div class="grid">
-        <label>TAMU GPA so far <small>before this semester; blank if this is your first</small>
+        <label class="field">TAMU GPA so far <small>before this semester; blank if first</small>
           <input id="p_current_gpa" type="number" min="0" max="4" step="0.01" placeholder="3.50">
         </label>
-        <label>Graded hours so far
+        <label class="field">Graded hours so far
           <input id="p_current_hours" type="number" min="0" max="200" step="1" placeholder="15">
         </label>
-        <label>Expected GPA this semester <small>used when classes have no expected grades</small>
+        <label class="field">Expected GPA this semester <small>if classes have no expected grades</small>
           <input id="p_term_gpa" type="number" min="0" max="4" step="0.01" placeholder="3.30">
         </label>
-        <label>Hours this semester
+        <label class="field">Hours this semester
           <input id="p_term_hours" type="number" min="1" max="25" step="1" value="15">
         </label>
       </div>
-      <p class="hint">If you list in-progress (IP) classes in step 2 and pick an expected grade for each, those grades and hours are used instead of the semester guess.</p>
-      <button type="button" class="ghost" id="project-btn">Predict and fill in my GPA</button>
-      <span class="status" id="project-status"></span>
+      <p class="hint">Expected grades on in-progress classes (step 3) take priority over the semester guess.</p>
+      <div class="row-actions">
+        <button type="button" class="btn ghost" id="project-btn">Predict and fill in</button>
+        <span class="status" id="project-status" role="status"></span>
+      </div>
     </details>
-    <div class="checks">
-      <label><input type="checkbox" id="full_time" checked> Full-time (and earned full-time credit) every long semester</label>
-      <label><input type="checkbox" id="national_merit"> National Merit Semifinalist/Finalist</label>
-      <label><input type="checkbox" id="honor_violation"> Honor code violation on record</label>
-      <label><input type="checkbox" id="incomplete"> Temporary grade of I (incomplete)</label>
+
+    <div class="panel checks">
+      <label class="check"><input type="checkbox" id="full_time" checked><span>Full-time, and earned full-time credit, every long semester</span></label>
+      <label class="check"><input type="checkbox" id="national_merit"><span>National Merit Semifinalist or Finalist</span></label>
+      <label class="check"><input type="checkbox" id="honor_violation"><span>Honor code violation on record</span></label>
+      <label class="check"><input type="checkbox" id="incomplete"><span>Temporary grade of I (incomplete)</span></label>
     </div>
   </section>
 
-  <section class="card">
-    <h2>2. Classes</h2>
-    <label class="toggle"><input type="checkbox" id="courses_unknown"> I don't know my classes yet: just use my GPA guess</label>
-    <p class="hint" id="unknown-hint" hidden>The prediction assumes you will finish two math, two science and two engineering ETAM courses at TAMU with a C or better (e.g. MATH 151/152, CHEM 107/117 or PHYS 206, ENGR 102/216). Put your best guess for your end-of-semester GPA in step 1.</p>
-    <div id="course-entry">
-      <p class="hint">List what you have taken or are taking. AP/dual credit does not count toward the ETAM course requirements, so mark it "not at TAMU". Use IP for in-progress classes.</p>
-      <div class="quick" id="quick-add"></div>
-      <table class="courses">
-        <thead><tr><th>Course</th><th>Grade</th><th>Expected (if IP)</th><th>Credit hours</th><th>Taken at TAMU</th><th></th></tr></thead>
-        <tbody id="course-rows"></tbody>
-      </table>
-      <button type="button" class="ghost" id="add-course">+ Add class</button>
+  <!-- Step 3: classes -->
+  <section class="step" data-step="2" aria-labelledby="h-classes" hidden>
+    <h1 id="h-classes">Classes</h1>
+    <p class="lede">Two math, two science and two engineering courses at TAMU with a C or better make you eligible. AP and dual credit do not count.</p>
+    <label class="switch-row panel">
+      <input type="checkbox" id="courses_unknown" role="switch">
+      <span><strong>I don't know my classes yet</strong><small>Assume the six ETAM courses get done and use only my GPA guess.</small></span>
+    </label>
+    <div id="course-entry" class="panel">
+      <div class="quick" id="quick-add" aria-label="Quick add"></div>
+      <div class="table-wrap">
+        <table class="courses">
+          <thead><tr><th>Course</th><th>Grade</th><th>Expected</th><th>Hours</th><th>At TAMU</th><th><span class="sr-only">Remove</span></th></tr></thead>
+          <tbody id="course-rows"></tbody>
+        </table>
+      </div>
+      <button type="button" class="btn ghost" id="add-course">Add class</button>
     </div>
   </section>
 
-  <section class="card">
-    <h2>3. Ranked majors</h2>
-    <p class="hint">Rank 3 to 5 majors. Offers are binding and there is no appeal, so list only majors you would accept.</p>
-    <ol class="choices" id="choices"></ol>
+  <!-- Step 4: majors -->
+  <section class="step" data-step="3" aria-labelledby="h-majors" hidden>
+    <h1 id="h-majors">Rank your majors</h1>
+    <p class="lede">Three to five, in order. Offers are binding and there is no appeal, so list only majors you would accept.</p>
+    <ol class="panel choices" id="choices"></ol>
   </section>
 
-  <section class="card">
-    <h2>4. Resume or portfolio <span class="opt">optional</span></h2>
-    <p class="hint">An AI reviewer scores the evidence the ETAM essays would draw on: projects, leadership, work, awards and interest in each major. It does not write essays. TAMU treats AI-written ETAM essays as an Honor Code matter. Without an upload, your application is assumed average and you get a range.</p>
-    <div class="upload">
-      <input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md">
-      <button type="button" id="judge-btn">Have the AI judge it</button>
-      <span class="status" id="judge-status"></span>
+  <!-- Step 5: application -->
+  <section class="step" data-step="4" aria-labelledby="h-app" hidden>
+    <h1 id="h-app">Your application</h1>
+    <p class="lede">Optional. An AI reviewer scores the evidence your ETAM essays would draw on: projects, leadership, work, awards and interest in each major. It never writes essays; TAMU treats AI-written ETAM essays as an Honor Code matter.</p>
+    <div class="panel">
+      <label class="field">Type or paste your achievements
+        <textarea id="typed" rows="7" maxlength="20000" placeholder="Robotics team drivetrain lead (2026): designed a 6-motor gearbox in SolidWorks&#10;Shift lead at H-E-B, trained 6 new hires&#10;UIL Science state qualifier"></textarea>
+      </label>
+      <div class="or"><span>and/or</span></div>
+      <label class="drop" for="files">
+        <input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md">
+        <span class="drop-title">Upload a resume or portfolio</span>
+        <span class="drop-sub" id="file-list">PDF, DOCX, TXT or MD · up to 4 files</span>
+      </label>
+      <div class="row-actions">
+        <button type="button" class="btn" id="judge-btn">Have the AI judge it</button>
+        <span class="status" id="judge-status" role="status"></span>
+      </div>
     </div>
-    <div id="judgment" hidden></div>
+    <div id="judgment" class="panel" hidden></div>
   </section>
 
-  <div class="actions">
-    <button type="button" id="predict-btn" class="primary">Predict my placement</button>
-    <span class="status" id="predict-status"></span>
-  </div>
-
-  <section class="card results" id="results" hidden></section>
+  <!-- Step 6: results -->
+  <section class="step" data-step="5" aria-labelledby="h-results" hidden>
+    <div id="results"></div>
+  </section>
 
   <footer id="sources"></footer>
 </main>
+
+<div class="dock">
+  <div class="dock-inner">
+    <button type="button" class="btn ghost" id="back-btn">Back</button>
+    <span class="status" id="nav-status" role="status"></span>
+    <button type="button" class="btn primary" id="next-btn">Next</button>
+  </div>
+</div>
 <script src="app.js"></script>
 </body>
 </html>

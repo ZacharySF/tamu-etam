@@ -122,14 +122,20 @@ def project_gpa_endpoint(body: ProjectIn) -> dict:
             "cum_gpa": project_gpa(body.current_gpa, body.current_hours, term_gpa, term_hours)}
 
 
+MAX_TYPED_CHARS = 20_000
+
+
 @app.post("/api/judge")
-def judge_endpoint(files_in: list[UploadFile] = File(alias="files"), majors: str = Form()) -> dict:
+def judge_endpoint(files_in: list[UploadFile] = File(default=[], alias="files"), majors: str = Form(),
+                   text: str = Form(default="", max_length=MAX_TYPED_CHARS)) -> dict:
     known = load_data()["majors"]
     codes = [m.strip() for m in majors.split(",") if m.strip()]
     if not codes or any(c not in known for c in codes):
         raise HTTPException(422, "majors must be a comma-separated list of known major codes")
-    if not 1 <= len(files_in) <= MAX_FILES:
-        raise HTTPException(422, f"Upload 1 to {MAX_FILES} files")
+    if len(files_in) > MAX_FILES:
+        raise HTTPException(422, f"Upload at most {MAX_FILES} files")
+    if not files_in and not text.strip():
+        raise HTTPException(422, "Upload a resume/portfolio or type your achievements")
     uploads = []
     for f in files_in:
         content = f.file.read(MAX_FILE_BYTES + 1)
@@ -139,9 +145,11 @@ def judge_endpoint(files_in: list[UploadFile] = File(alias="files"), majors: str
 
     backend = select_backend()
     if backend is None:
-        raise HTTPException(503, "No AI judge configured: set ANTHROPIC_API_KEY or log in to the claude CLI.")
+        raise HTTPException(503, "No AI judge configured: set ANTHROPIC_API_KEY, or install omp or log in to the claude CLI.")
     try:
         documents = [(name, extract_text(name, content)) for name, content in uploads]
+        if text.strip():
+            documents.append(("typed-by-student.txt", text.strip()))
         judgment = judge_documents(documents, {c: f"{known[c]['name']} ({known[c]['campus']})" for c in codes}, backend)
     except JudgeBackendError as exc:
         raise HTTPException(502, str(exc)) from exc

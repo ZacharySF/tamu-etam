@@ -5,123 +5,22 @@ const QUICK = ["ENGR 102", "ENGR 216", "CHEM 107", "CHEM 117", "CHEM 119", "CHEM
 const STARTER = [["ENGR 102", "A"], ["CHEM 107", "B"], ["CHEM 117", "A"], ["MATH 151", "B"],
   ["ENGR 216", "IP"], ["PHYS 206", "IP"], ["MATH 152", "IP"]];
 const DEFAULT_CHOICES = ["MEEN", "AERO", "INEN", "", ""];
+const STEPS = ["Cycle", "Record", "Classes", "Majors", "Application", "Results"];
+const RESULTS = STEPS.length - 1;
 
 let meta = null;
 let judgment = null;
+let step = 0;
+let reached = 0;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pct = (p) => (p >= 0.995 ? ">99%" : p > 0 && p < 0.01 ? "<1%" : `${Math.round(p * 100)}%`);
+const num = (id) => ($(id).value === "" ? null : parseFloat($(id).value));
+const listItems = (items, cls = "") => (items.length ? `<ul class="tight ${cls}">${items.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : "");
 
-function addCourse(code = "", grade = "A", atTamu = true) {
-  const tr = document.createElement("tr");
-  tr.innerHTML = `
-    <td><input type="text" class="c-code" placeholder="MATH 151" value="${esc(code)}" maxlength="9"></td>
-    <td><select class="c-grade">${GRADES.map((g) => `<option${g === grade ? " selected" : ""}>${g}</option>`).join("")}</select></td>
-    <td><select class="c-expected" title="Expected grade for in-progress classes"><option value="">–</option>${["A", "B", "C", "D", "F"].map((g) => `<option>${g}</option>`).join("")}</select></td>
-    <td><input type="number" class="c-hours" min="0.5" max="6" step="0.5" placeholder="3"></td>
-    <td><input type="checkbox" class="c-tamu"${atTamu ? " checked" : ""}></td>
-    <td><button type="button" class="remove" aria-label="Remove">×</button></td>`;
-  const codeEl = tr.querySelector(".c-code");
-  const hoursEl = tr.querySelector(".c-hours");
-  // Fill catalog hours until the user types their own.
-  const fill = () => {
-    if (hoursEl.dataset.edited) return;
-    const key = codeEl.value.toUpperCase().replace(/^\s*([A-Z]{4})\s*-?\s*(\d{3})\s*$/, "$1 $2");
-    hoursEl.value = meta.credit_hours[key] ?? "";
-  };
-  codeEl.addEventListener("input", fill);
-  hoursEl.addEventListener("input", () => { hoursEl.dataset.edited = "1"; });
-  fill();
-  // Expected grades only apply to in-progress classes.
-  const gradeEl = tr.querySelector(".c-grade");
-  const expectedEl = tr.querySelector(".c-expected");
-  const syncExpected = () => { expectedEl.disabled = gradeEl.value !== "IP"; if (expectedEl.disabled) expectedEl.value = ""; };
-  gradeEl.addEventListener("change", syncExpected);
-  syncExpected();
-  tr.querySelector(".remove").onclick = () => tr.remove();
-  $("course-rows").appendChild(tr);
-}
-
-async function projectGpa() {
-  const status = $("project-status");
-  status.classList.remove("error");
-  const num = (id) => ($(id).value === "" ? null : parseFloat($(id).value));
-  const ip = $("courses_unknown").checked ? [] : [...$("course-rows").children].filter((tr) => tr.querySelector(".c-grade").value === "IP" && tr.querySelector(".c-code").value.trim());
-  const withExpected = ip.filter((tr) => tr.querySelector(".c-expected").value);
-  const body = { current_gpa: num("p_current_gpa"), current_hours: num("p_current_hours") ?? 0 };
-  if (withExpected.length && withExpected.length < ip.length) {
-    status.textContent = "Pick an expected grade for every IP class, or clear them all to use the semester guess.";
-    status.classList.add("error");
-    return;
-  }
-  if (withExpected.length) {
-    body.planned = withExpected.map((tr) => ({
-      code: tr.querySelector(".c-code").value.trim(),
-      expected: tr.querySelector(".c-expected").value,
-      hours: tr.querySelector(".c-hours").value === "" ? null : parseFloat(tr.querySelector(".c-hours").value),
-    }));
-  } else {
-    body.term_gpa = num("p_term_gpa");
-    body.term_hours = num("p_term_hours");
-  }
-  try {
-    const r = await api("/api/project-gpa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    $("cum_gpa").value = r.cum_gpa.toFixed(2);
-    $("term_gpa").value = r.term_gpa.toFixed(2);
-    status.textContent = `Predicted: ${r.term_gpa.toFixed(2)} this semester (${r.term_hours} hours) → ${r.cum_gpa.toFixed(2)} cumulative. Filled in above${withExpected.length ? ", from your expected grades" : ""}.`;
-  } catch (err) {
-    status.textContent = err.message;
-    status.classList.add("error");
-  }
-}
-
-const volatilityLabel = (v) => (v >= 0.8 ? " · cutoff jumps a lot year to year" : v <= 0.6 ? " · cutoff has been steady" : " · cutoff moves moderately");
-
-function majorLabel(code) {
-  const m = meta.majors[code];
-  return `${code} · ${m.name}${m.campus === "College Station" ? "" : ` (${m.campus})`}`;
-}
-
-function buildChoices() {
-  const ol = $("choices");
-  DEFAULT_CHOICES.forEach((def, i) => {
-    const li = document.createElement("li");
-    const opts = Object.keys(meta.majors).map((c) => `<option value="${c}"${c === def ? " selected" : ""}>${esc(majorLabel(c))}</option>`).join("");
-    li.innerHTML = `<select class="choice"><option value="">${i < 3 ? "Choose a major (required)" : "Optional"}</option>${opts}</select>`;
-    ol.appendChild(li);
-  });
-}
-
-function selectedChoices() {
-  return [...document.querySelectorAll(".choice")].map((s) => s.value).filter(Boolean);
-}
-
-function collect() {
-  const courses = [...$("course-rows").children]
-    .map((tr) => ({
-      code: tr.querySelector(".c-code").value.trim(),
-      grade: tr.querySelector(".c-grade").value,
-      at_tamu: tr.querySelector(".c-tamu").checked,
-      hours: tr.querySelector(".c-hours").value === "" ? null : parseFloat(tr.querySelector(".c-hours").value),
-    }))
-    .filter((c) => c.code);
-  return {
-    cycle: $("cycle").value,
-    cum_gpa: parseFloat($("cum_gpa").value),
-    term_gpa: parseFloat($("term_gpa").value),
-    semester: parseInt($("semester").value, 10),
-    start_math: $("start_math").value,
-    campus: $("campus").value,
-    full_time: $("full_time").checked,
-    national_merit: $("national_merit").checked,
-    honor_violation: $("honor_violation").checked,
-    incomplete: $("incomplete").checked,
-    courses: $("courses_unknown").checked ? [] : courses,
-    courses_unknown: $("courses_unknown").checked,
-    choices: selectedChoices(),
-    judgment: judgment ? { overall: judgment.overall, major_fit: judgment.major_fit } : null,
-    cohort_growth: $("cohort_growth").value === "" ? null : parseFloat($("cohort_growth").value) / 100,
-  };
+function setStatus(id, text, isError = false) {
+  $(id).textContent = text;
+  $(id).classList.toggle("error", isError);
 }
 
 async function api(path, opts) {
@@ -134,160 +33,348 @@ async function api(path, opts) {
   return body;
 }
 
-function renderJudgment(j, backend) {
-  const dims = Object.entries(j.dimensions).map(([k, v]) => `
-    <div><strong>${esc(k.replace(/_/g, " "))}</strong> ${v.score}/10
-      <div class="bar"><span style="width:${v.score * 10}%"></span></div>
-      <small>${esc(v.evidence)}</small></div>`).join("");
-  const fits = Object.entries(j.major_fit).map(([c, s]) => `<li>${esc(c)}: <strong>${s}</strong>/100</li>`).join("");
-  const list = (items) => items.length ? `<ul class="tight">${items.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : "<p class='hint'>None noted.</p>";
-  const el = $("judgment");
-  el.hidden = false;
-  el.innerHTML = `
-    <div class="judge-top"><span class="score">${j.overall}</span><span>/100 application strength · confidence ${esc(j.confidence)} · via ${esc(backend)}</span></div>
-    <p>${esc(j.summary)}</p>
-    <div class="dims">${dims}</div>
-    <div class="cols">
-      <div><h3>Fit per major</h3><ul class="tight">${fits}</ul></div>
-      <div><h3>Strengths</h3>${list(j.strengths)}</div>
-      <div><h3>Gaps</h3>${list(j.gaps)}</div>
-      <div><h3>Before the deadline</h3>${list(j.suggestions)}</div>
-    </div>`;
+/* ── Steps ─────────────────────────────────────────────────────────────── */
+
+function renderRail() {
+  $("rail").innerHTML = STEPS.map((name, i) => `
+    <li><button type="button" data-go="${i}" ${i === step ? 'aria-current="step"' : ""} data-done="${i < reached && i !== step}"
+      ${i > reached ? "disabled" : ""}><span class="n">${i + 1}</span>${name}</button></li>`).join("");
+  $("rail").querySelectorAll("button[data-go]").forEach((b) => { b.onclick = () => goTo(Number(b.dataset.go)); });
+  $("rail").querySelector("[aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
-function renderResults(r) {
-  const el = $("results");
-  el.hidden = false;
-  const e = r.eligibility;
-  const pendingLabel = $("courses_unknown").checked ? "Eligible once you finish the ETAM courses" : "Eligible if in-progress classes pass";
-  const eligBadge = { eligible: ["ok", "ETAM eligible"], pending: ["warn", pendingLabel], ineligible: ["bad", "Not eligible yet"] }[e.status];
-  const autoBadge = { qualifies: ["ok", "Automatic entry"], pending: ["warn", "Automatic entry if classes pass"], no: ["bad", "Holistic review"] }[r.auto_entry.status];
+function validate(from) {
+  if (from === 1) {
+    for (const id of ["cum_gpa", "term_gpa"]) {
+      const v = num(id);
+      if (v === null || v < 0 || v > 4) return "Enter GPAs between 0 and 4, or use Predict.";
+    }
+  }
+  if (from === 3) {
+    const c = selectedChoices();
+    if (c.length < 3) return "Rank at least 3 majors.";
+    if (new Set(c).size !== c.length) return "A major can only be listed once.";
+  }
+  return "";
+}
 
-  let headline;
+function goTo(target) {
+  if (target === step) return;
+  if (target > step) {
+    for (let s = step; s < target; s++) {
+      const problem = validate(s);
+      if (problem) { setStatus("nav-status", problem, true); if (s !== step) showStep(s, "next"); return; }
+    }
+  }
+  setStatus("nav-status", "");
+  showStep(target, target > step ? "next" : "prev");
+}
+
+function showStep(target, dir) {
+  step = target;
+  reached = Math.max(reached, target);
+  document.querySelectorAll(".step").forEach((s) => {
+    const on = Number(s.dataset.step) === target;
+    s.hidden = !on;
+    if (on) { s.removeAttribute("data-enter"); void s.offsetWidth; s.dataset.enter = dir; }
+  });
+  $("back-btn").disabled = target === 0;
+  $("next-btn").textContent = target === RESULTS - 1 ? "See my odds" : target === RESULTS ? "Edit my answers" : "Next";
+  renderRail();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  document.querySelector(`.step[data-step="${target}"] h1, .step[data-step="${target}"] .hero`)?.focus?.({ preventScroll: true });
+}
+
+async function next() {
+  if (step === RESULTS) { showStep(0, "prev"); return; }
+  if (step === RESULTS - 1) {
+    const problem = [1, 3].map(validate).find(Boolean);
+    if (problem) { setStatus("nav-status", problem, true); return; }
+    if (await runPredict()) showStep(RESULTS, "next");
+    return;
+  }
+  goTo(step + 1);
+}
+
+/* ── Classes ───────────────────────────────────────────────────────────── */
+
+function addCourse(code = "", grade = "A", atTamu = true) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input type="text" class="c-code" placeholder="MATH 151" value="${esc(code)}" maxlength="9" aria-label="Course"></td>
+    <td><select class="c-grade" aria-label="Grade">${GRADES.map((g) => `<option${g === grade ? " selected" : ""}>${g}</option>`).join("")}</select></td>
+    <td><select class="c-expected" aria-label="Expected grade (in-progress classes)"><option value="">–</option>${["A", "B", "C", "D", "F"].map((g) => `<option>${g}</option>`).join("")}</select></td>
+    <td><input type="number" class="c-hours" min="0.5" max="6" step="0.5" placeholder="3" aria-label="Credit hours"></td>
+    <td><input type="checkbox" class="c-tamu"${atTamu ? " checked" : ""} aria-label="Taken at TAMU"></td>
+    <td><button type="button" class="remove" aria-label="Remove class">×</button></td>`;
+  const codeEl = tr.querySelector(".c-code");
+  const hoursEl = tr.querySelector(".c-hours");
+  const gradeEl = tr.querySelector(".c-grade");
+  const expectedEl = tr.querySelector(".c-expected");
+  // Catalog hours fill in until the student types their own.
+  const fill = () => {
+    if (hoursEl.dataset.edited) return;
+    const key = codeEl.value.toUpperCase().replace(/^\s*([A-Z]{4})\s*-?\s*(\d{3})\s*$/, "$1 $2");
+    hoursEl.value = meta.credit_hours[key] ?? "";
+  };
+  // Expected grades only apply to in-progress classes.
+  const syncExpected = () => { expectedEl.disabled = gradeEl.value !== "IP"; if (expectedEl.disabled) expectedEl.value = ""; };
+  codeEl.addEventListener("input", fill);
+  hoursEl.addEventListener("input", () => { hoursEl.dataset.edited = "1"; });
+  gradeEl.addEventListener("change", syncExpected);
+  fill();
+  syncExpected();
+  tr.querySelector(".remove").onclick = () => tr.remove();
+  $("course-rows").appendChild(tr);
+  return codeEl;
+}
+
+function listedCourses() {
+  return [...$("course-rows").children]
+    .map((tr) => ({
+      code: tr.querySelector(".c-code").value.trim(),
+      grade: tr.querySelector(".c-grade").value,
+      at_tamu: tr.querySelector(".c-tamu").checked,
+      hours: tr.querySelector(".c-hours").value === "" ? null : parseFloat(tr.querySelector(".c-hours").value),
+      expected: tr.querySelector(".c-expected").value,
+    }))
+    .filter((c) => c.code);
+}
+
+/* ── GPA prediction ────────────────────────────────────────────────────── */
+
+async function projectGpa() {
+  const ip = $("courses_unknown").checked ? [] : listedCourses().filter((c) => c.grade === "IP");
+  const withExpected = ip.filter((c) => c.expected);
+  if (withExpected.length && withExpected.length < ip.length) {
+    setStatus("project-status", "Pick an expected grade for every in-progress class, or clear them all to use the semester guess.", true);
+    return;
+  }
+  const body = { current_gpa: num("p_current_gpa"), current_hours: num("p_current_hours") ?? 0 };
+  if (withExpected.length) body.planned = withExpected.map((c) => ({ code: c.code, expected: c.expected, hours: c.hours }));
+  else Object.assign(body, { term_gpa: num("p_term_gpa"), term_hours: num("p_term_hours") });
+  try {
+    const r = await api("/api/project-gpa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    $("cum_gpa").value = r.cum_gpa.toFixed(2);
+    $("term_gpa").value = r.term_gpa.toFixed(2);
+    setStatus("project-status", `${r.term_gpa.toFixed(2)} this semester (${r.term_hours} h) → ${r.cum_gpa.toFixed(2)} cumulative. Filled in above${withExpected.length ? " from your expected grades" : ""}.`);
+  } catch (err) {
+    setStatus("project-status", err.message, true);
+  }
+}
+
+/* ── Majors ────────────────────────────────────────────────────────────── */
+
+function majorLabel(code) {
+  const m = meta.majors[code];
+  return `${code} · ${m.name}${m.campus === "College Station" ? "" : ` (${m.campus})`}`;
+}
+
+function buildChoices() {
+  const opts = Object.keys(meta.majors).map((c) => `<option value="${c}">${esc(majorLabel(c))}</option>`).join("");
+  $("choices").innerHTML = DEFAULT_CHOICES.map((def, i) =>
+    `<li><select class="choice" aria-label="Choice ${i + 1}"><option value="">${i < 3 ? "Choose a major" : "Optional"}</option>${opts}</select></li>`).join("");
+  document.querySelectorAll(".choice").forEach((s, i) => { s.value = DEFAULT_CHOICES[i]; });
+}
+
+function selectedChoices() {
+  return [...document.querySelectorAll(".choice")].map((s) => s.value).filter(Boolean);
+}
+
+/* ── Prediction ────────────────────────────────────────────────────────── */
+
+function collect() {
+  const unknown = $("courses_unknown").checked;
+  return {
+    cycle: $("cycle").value,
+    cum_gpa: num("cum_gpa"),
+    term_gpa: num("term_gpa"),
+    semester: parseInt($("semester").value, 10),
+    start_math: $("start_math").value,
+    campus: $("campus").value,
+    full_time: $("full_time").checked,
+    national_merit: $("national_merit").checked,
+    honor_violation: $("honor_violation").checked,
+    incomplete: $("incomplete").checked,
+    courses: unknown ? [] : listedCourses().map(({ expected, ...c }) => c),
+    courses_unknown: unknown,
+    choices: selectedChoices(),
+    judgment: judgment ? { overall: judgment.overall, major_fit: judgment.major_fit } : null,
+    cohort_growth: num("cohort_growth") === null ? null : num("cohort_growth") / 100,
+  };
+}
+
+async function runPredict() {
+  setStatus("nav-status", "Calculating…");
+  try {
+    renderResults(await api("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(collect()) }));
+    setStatus("nav-status", "");
+    return true;
+  } catch (err) {
+    setStatus("nav-status", err.message, true);
+    return false;
+  }
+}
+
+const volatility = (v) => (v >= 0.8 ? "cutoff jumps a lot year to year" : v <= 0.6 ? "cutoff has been steady" : "cutoff moves moderately");
+
+function renderResults(r) {
+  const e = r.eligibility;
+  const unknown = $("courses_unknown").checked;
   const top = r.choices[0];
-  if (e.status === "ineligible") headline = "You can't be placed this cycle until the eligibility issues below are fixed.";
-  else if (r.auto_entry.status !== "no") headline = `Published policy places you in <strong>${esc(top.code)}</strong>, your 1st choice, through automatic entry.`;
-  else {
-    const range = r.first_choice_range ? ` (about ${pct(r.first_choice_range[0])}–${pct(r.first_choice_range[1])} depending on how strong your application is; upload a resume to narrow it)` : "";
-    headline = `Estimated <strong>${pct(top.probability)}</strong> chance of your 1st choice, ${esc(top.code)}${range}.`;
+  const eligChip = { eligible: ["ok", "ETAM eligible"], pending: ["warn", unknown ? "Eligible once ETAM courses are done" : "Eligible if in-progress classes pass"], ineligible: ["bad", "Not eligible yet"] }[e.status];
+  const autoChip = { qualifies: ["ok", "Automatic entry"], pending: ["warn", "Automatic entry if classes pass"], no: ["maroon", "Holistic review"] }[r.auto_entry.status];
+  const chip = ([tone, text]) => `<span class="chip" data-tone="${tone}"><span class="chip-dot"></span>${esc(text)}</span>`;
+
+  let big, sub;
+  if (e.status === "ineligible") {
+    big = "–";
+    sub = "You can't be placed this cycle until the eligibility issues below are fixed.";
+  } else if (r.auto_entry.status !== "no") {
+    big = "Auto";
+    sub = `Published policy places you in ${top.code}, your 1st choice, through automatic entry.`;
+  } else {
+    big = pct(top.probability);
+    sub = r.first_choice_range
+      ? `About ${pct(r.first_choice_range[0])}–${pct(r.first_choice_range[1])} depending on how strong your application is. Add it in step 5 to narrow this.`
+      : "Includes your AI-judged application.";
   }
 
   const rows = r.choices.map((c) => `
-    <div class="row">
+    <div class="choice-row">
       <div class="rank">${c.rank}</div>
       <div>
         <div class="name">${esc(c.code)} · ${esc(c.name)}${c.campus === "College Station" ? "" : ` (${esc(c.campus)})`}</div>
-        <div class="meta">${c.rank === 1 ? `Recent holistic 1st-choice placement rate ${pct(c.holistic_rate)}` : c.lower_choice_rate < 0.15 ? `Rarely takes students who rank it below 1st (${pct(c.lower_choice_rate)} of estimated demand)` : `Takes lower-ranked applicants: ${pct(c.lower_choice_rate)} of estimated demand`}${c.low_data ? " · little data" : ""}${volatilityLabel(c.cutoff_volatility)} · major-weighted GPA ${c.effective_gpa.toFixed(2)}</div>
-        <div class="bar"><span style="width:${(c.probability * 100).toFixed(1)}%"></span></div>
+        <div class="meta">${c.rank === 1 ? `Holistic 1st-choice placement ${pct(c.holistic_rate)}` : c.lower_choice_rate < 0.15 ? `Rarely takes students who rank it lower (${pct(c.lower_choice_rate)})` : `Takes lower-ranked applicants (${pct(c.lower_choice_rate)})`} · ${volatility(c.cutoff_volatility)}${c.low_data ? " · little data" : ""} · GPA used ${c.effective_gpa.toFixed(2)}</div>
+        <div class="bar-track"><span style="width:${(c.probability * 100).toFixed(1)}%"></span></div>
       </div>
       <div class="pct">${pct(c.probability)}</div>
     </div>`).join("");
   const unresolved = r.unresolved > 0.005 ? `
-    <div class="row"><div class="rank">–</div><div><div class="name">Not placed by these estimates</div>
-    <div class="meta">Historically every eligible applicant got an offer, usually in a listed major with room left. Add a less competitive major as a backup.</div>
-    <div class="bar"><span style="width:${(r.unresolved * 100).toFixed(1)}%;background:#c9b8b8"></span></div></div><div class="pct">${pct(r.unresolved)}</div></div>` : "";
+    <div class="choice-row">
+      <div class="rank">–</div>
+      <div><div class="name">Not placed by these estimates</div>
+        <div class="meta">Historically every eligible applicant got some offer, usually in a listed major with room. Add a less competitive backup.</div>
+        <div class="bar-track"><span style="width:${(r.unresolved * 100).toFixed(1)}%;background:var(--faint)"></span></div></div>
+      <div class="pct">${pct(r.unresolved)}</div>
+    </div>` : "";
 
-  const groups = Object.entries(e.groups).map(([name, g]) => `
-    <li>${g.met ? "✅" : g.done.length + g.pending.length >= g.needed ? "⏳" : "❌"} <strong>${esc(name)}</strong>: ${g.done.length}/${g.needed} done${g.pending.length ? `, ${g.pending.length} in progress` : ""}
-    ${g.done.length || g.pending.length ? `<span class="meta">(${esc([...g.done, ...g.pending.map((p) => p + " IP")].join(", "))})</span>` : ""}</li>`).join("");
-  const list = (items, cls = "") => items.length ? `<ul class="tight ${cls}">${items.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : "";
+  const groups = Object.entries(e.groups).map(([name, g]) => {
+    const state = g.met ? "var(--mint)" : g.done.length + g.pending.length >= g.needed || unknown ? "var(--amber)" : "var(--coral)";
+    const detail = [...g.done, ...g.pending.map((p) => `${p} (IP)`)].join(", ");
+    return `<li><span class="mini-dot" style="background:${state}"></span><span><strong>${esc(name[0].toUpperCase() + name.slice(1))}</strong> ${g.done.length}/${g.needed} done${g.pending.length ? `, ${g.pending.length} in progress` : ""}${detail ? ` <span class="meta">${esc(detail)}</span>` : ""}</span></li>`;
+  }).join("");
+  const listed = r.listed_gpa === null
+    ? (unknown ? "Classes not chosen yet: using your GPA guess." : "No letter-graded TAMU classes listed.")
+    : `GPA from listed classes: ${r.listed_gpa.toFixed(2)} over ${r.listed_hours} h. You entered ${collect().cum_gpa.toFixed(2)}.`;
 
-  el.innerHTML = `
-    <h2>Your prediction · ${esc(r.cycle_label)}</h2>
-    <p class="meta">Applicant pool assumed ${r.cohort_growth >= 0 ? "+" : ""}${Math.round(r.cohort_growth * 100)}% vs. the reference cycles, with seats per major fixed.</p>
-    <p><span class="badge ${eligBadge[0]}">${eligBadge[1]}</span> <span class="badge ${autoBadge[0]}">${autoBadge[1]}</span></p>
-    <p class="headline">${headline}</p>
-    ${rows}${unresolved}
-    ${r.warnings.length ? `<h3>Watch out</h3>${list(r.warnings, "warnings")}` : ""}
-    <div class="cols">
-      <div><h3>Eligibility checklist</h3><ul class="checklist">${groups}</ul>${list(e.issues)}
-        <p class="meta">${r.listed_gpa === null ? ($("courses_unknown").checked ? "Classes not chosen yet: using your GPA guess." : "No letter-graded TAMU classes listed yet.") : `GPA from your listed classes: <strong>${r.listed_gpa.toFixed(2)}</strong> over ${r.listed_hours} credit hours (blank hours count as 3). You entered ${collect().cum_gpa.toFixed(2)}.`}</p></div>
-      <div><h3>Automatic entry</h3>${list(r.auto_entry.reasons)}</div>
+  $("results").innerHTML = `
+    <div class="hero" tabindex="-1">
+      <p class="kicker">Chance of your 1st choice · ${esc(top.code)} ${esc(top.name)}</p>
+      <h1 id="h-results" class="big">${big}</h1>
+      <p class="sub">${esc(sub)}</p>
+      <div class="chips">${chip(eligChip)}${chip(autoChip)}${chip(["maroon", `Pool ${r.cohort_growth >= 0 ? "+" : ""}${Math.round(r.cohort_growth * 100)}%`])}${chip(["maroon", r.cycle_label.split(" (")[0]])}</div>
     </div>
-    <h3>How this estimate works</h3>${list(r.assumptions)}`;
-  el.scrollIntoView({ behavior: "smooth", block: "start" });
+    <div class="panel"><h2>Every choice</h2>${rows}${unresolved}</div>
+    ${r.warnings.length ? `<div class="panel"><h2>Watch out</h2>${listItems(r.warnings, "warn")}</div>` : ""}
+    <div class="cols">
+      <div class="panel"><h2>Eligibility</h2><ul class="checklist">${groups}</ul>${listItems(e.issues)}<p class="hint">${esc(listed)}</p></div>
+      <div class="panel"><h2>Automatic entry</h2>${listItems(r.auto_entry.reasons)}</div>
+    </div>
+    <div class="panel"><h2>How this estimate works</h2>${listItems(r.assumptions)}</div>`;
 }
 
-async function runPredict() {
-  $("predict-status").textContent = "";
-  $("predict-status").classList.remove("error");
-  try {
-    renderResults(await api("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(collect()) }));
-  } catch (err) {
-    $("predict-status").textContent = err.message;
-    $("predict-status").classList.add("error");
-  }
+/* ── AI judge ──────────────────────────────────────────────────────────── */
+
+function renderJudgment(j, backend) {
+  const dims = Object.entries(j.dimensions).map(([k, v]) => `
+    <div><strong>${esc(k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</strong> <span class="meta">${v.score}/10</span>
+      <div class="bar-track"><span style="width:${v.score * 10}%"></span></div>
+      <small>${esc(v.evidence)}</small></div>`).join("");
+  const fits = Object.entries(j.major_fit).map(([c, s]) => `<li>${esc(c)}: ${s}/100</li>`).join("");
+  const el = $("judgment");
+  el.hidden = false;
+  el.innerHTML = `
+    <div class="judge-top"><span class="score">${j.overall}<small> /100</small></span>
+      <span class="chip" data-tone="maroon"><span class="chip-dot"></span>confidence ${esc(j.confidence)} · ${esc(backend)}</span></div>
+    <p class="status">50 is a typical TAMU first-year engineering applicant.</p>
+    <p>${esc(j.summary)}</p>
+    <div class="dims">${dims}</div>
+    <div class="cols" style="margin-top:18px">
+      <div><h3>Fit per major</h3><ul class="tight">${fits}</ul></div>
+      <div><h3>Strengths</h3>${listItems(j.strengths) || "<p class='hint'>None noted.</p>"}</div>
+      <div><h3>Gaps</h3>${listItems(j.gaps) || "<p class='hint'>None noted.</p>"}</div>
+      <div><h3>Before the deadline</h3>${listItems(j.suggestions) || "<p class='hint'>None noted.</p>"}</div>
+    </div>`;
 }
 
 async function runJudge() {
-  const status = $("judge-status");
   const files = $("files").files;
+  const typed = $("typed").value.trim();
   const choices = selectedChoices();
-  status.classList.remove("error");
-  if (!files.length) { status.textContent = "Choose a PDF, DOCX, TXT or MD file first."; return; }
-  if (choices.length < 3) { status.textContent = "Rank at least 3 majors first; the AI scores fit for each."; return; }
+  if (!files.length && !typed) { setStatus("judge-status", "Type your achievements or choose a file first.", true); return; }
+  if (choices.length < 3) { setStatus("judge-status", "Rank at least 3 majors first (step 4); the AI scores fit for each.", true); return; }
   const form = new FormData();
   [...files].forEach((f) => form.append("files", f));
+  if (typed) form.append("text", typed);
   form.append("majors", choices.join(","));
-  status.textContent = "Reviewing… this can take up to a minute.";
+  setStatus("judge-status", "Reviewing… usually 15–30 seconds.");
   $("judge-btn").disabled = true;
   try {
     const res = await api("/api/judge", { method: "POST", body: form });
     judgment = res.judgment;
     renderJudgment(judgment, res.backend);
     const chars = Object.values(res.characters_read).reduce((a, b) => a + b, 0);
-    status.textContent = chars < 400 ? "Very little text was readable; scanned PDFs lose content." : "Done. The score is now part of your prediction.";
-    runPredict();
+    setStatus("judge-status", chars < 300 ? "Very little text to judge; add more detail for a fairer score." : "Done. This score is now part of your odds.");
   } catch (err) {
-    status.textContent = err.message;
-    status.classList.add("error");
+    setStatus("judge-status", err.message, true);
   } finally {
     $("judge-btn").disabled = !meta.judge_available;
   }
 }
 
+/* ── Start ─────────────────────────────────────────────────────────────── */
+
 async function init() {
   meta = await api("/api/meta");
   const cycle = $("cycle");
-  for (const [key, c] of Object.entries(meta.cycles)) {
-    cycle.insertAdjacentHTML("beforeend", `<option value="${key}"${key === meta.default_cycle ? " selected" : ""}>${esc(c.label)}</option>`);
-  }
-  const note = () => {
+  cycle.innerHTML = Object.entries(meta.cycles).map(([key, c]) => `<option value="${key}"${key === meta.default_cycle ? " selected" : ""}>${esc(c.label)}</option>`).join("");
+  const cycleNote = () => {
     const c = meta.cycles[cycle.value];
-    $("cycle-note").textContent = `Typical applicants: ${c.classes}`;
+    $("cycle-note").textContent = `Typical applicants: ${c.classes}.`;
     $("cohort_growth").value = Math.round(c.cohort_growth * 100);
     $("cohort-note").textContent = `Default from enrollment data: ${c.cohort_growth_basis} Raise it if you expect a bigger engineering class.`;
   };
-  cycle.onchange = () => { note(); judgment = null; $("judgment").hidden = true; };
-  note();
+  cycle.onchange = () => { cycleNote(); judgment = null; $("judgment").hidden = true; };
+  cycleNote();
 
-  QUICK.forEach((code) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = `+ ${code}`;
-    b.onclick = () => addCourse(code, "A");
-    $("quick-add").appendChild(b);
-  });
+  $("quick-add").innerHTML = QUICK.map((c) => `<button type="button" data-code="${c}">${c}</button>`).join("");
+  $("quick-add").querySelectorAll("button").forEach((b) => { b.onclick = () => addCourse(b.dataset.code, "A"); });
   STARTER.forEach(([c, g]) => addCourse(c, g));
-  $("add-course").onclick = () => addCourse();
+  $("add-course").onclick = () => addCourse().focus();
+  $("courses_unknown").onchange = () => { $("course-entry").hidden = $("courses_unknown").checked; };
   $("project-btn").onclick = projectGpa;
-  $("courses_unknown").onchange = () => {
-    const unknown = $("courses_unknown").checked;
-    $("course-entry").hidden = unknown;
-    $("unknown-hint").hidden = !unknown;
-  };
+
   buildChoices();
   // Changing majors invalidates per-major fit scores.
-  $("choices").addEventListener("change", () => { if (judgment) { judgment = null; $("judgment").hidden = true; $("judge-status").textContent = "Majors changed: run the AI judge again for per-major fit."; } });
+  $("choices").addEventListener("change", () => {
+    if (judgment) { judgment = null; $("judgment").hidden = true; setStatus("judge-status", "Majors changed: run the AI judge again for per-major fit."); }
+  });
 
+  $("files").onchange = () => {
+    const names = [...$("files").files].map((f) => f.name);
+    $("file-list").textContent = names.length ? names.join(", ") : "PDF, DOCX, TXT or MD · up to 4 files";
+  };
   $("judge-btn").disabled = !meta.judge_available;
-  if (!meta.judge_available) $("judge-status").textContent = "AI judge unavailable: the server needs ANTHROPIC_API_KEY or a logged-in claude CLI.";
+  if (!meta.judge_available) setStatus("judge-status", "AI judge unavailable: the server needs ANTHROPIC_API_KEY, omp, or a logged-in claude CLI.");
   $("judge-btn").onclick = runJudge;
-  $("predict-btn").onclick = runPredict;
 
-  $("sources").innerHTML = `Unofficial tool; not affiliated with Texas A&amp;M. Data retrieved ${esc(meta.retrieved)} from: ` +
+  $("back-btn").onclick = () => goTo(step - 1);
+  $("next-btn").onclick = next;
+  $("sources").innerHTML = `Unofficial; not affiliated with Texas A&amp;M. Data retrieved ${esc(meta.retrieved)} from ` +
     meta.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join(" · ") +
     ". Confirm everything with your General Engineering advisor.";
+  showStep(0, "next");
 }
 
-init().catch((err) => { $("predict-status").textContent = `Failed to load: ${err.message}`; });
+init().catch((err) => setStatus("nav-status", `Failed to load: ${err.message}`, true));

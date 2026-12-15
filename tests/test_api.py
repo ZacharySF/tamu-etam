@@ -82,3 +82,28 @@ def test_project_gpa_endpoint_from_guessed_term_gpa():
     res = client.post("/api/project-gpa", json={"current_gpa": 3.5, "current_hours": 15,
                                                 "term_gpa": 3.0, "term_hours": 15}).json()
     assert res["cum_gpa"] == pytest.approx(3.25)
+
+
+class _RecordingBackend:
+    name = "fake"
+
+    def __init__(self):
+        self.prompts = []
+
+    def complete(self, prompt):
+        self.prompts.append(prompt)
+        return '{"overall": 60, "major_fit": {}}'
+
+
+def test_judge_accepts_typed_text_without_a_file(monkeypatch):
+    backend = _RecordingBackend()
+    monkeypatch.setattr(app_module, "select_backend", lambda: backend)
+    res = client.post("/api/judge", data={"majors": "MEEN,AERO,INEN",
+                                          "text": "Captain of the Aggie Robotics drivetrain subteam"})
+    assert res.status_code == 200
+    assert "Aggie Robotics drivetrain" in backend.prompts[0]
+
+
+def test_judge_needs_a_file_or_typed_text(monkeypatch):
+    monkeypatch.setattr(app_module, "select_backend", lambda: _RecordingBackend())
+    assert client.post("/api/judge", data={"majors": "MEEN,AERO,INEN", "text": "   "}).status_code == 422
