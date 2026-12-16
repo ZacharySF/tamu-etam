@@ -61,7 +61,8 @@ def meta() -> dict:
     return {
         "majors": data["majors"],
         "cycles": {k: {"label": v["label"], "classes": v["classes"], "cohort_growth": v["cohort_growth"],
-                       "cohort_growth_basis": v["cohort_growth_basis"]} for k, v in data["cycles"].items()},
+                       "cohort_growth_basis": v["cohort_growth_basis"], "rules_url": v["rules_url"]}
+                   for k, v in data["cycles"].items()},
         "cohort_growth_limits": data["cohort_growth_limits"],
         "pool_history": data["pool_history"],
         "default_cycle": data["default_cycle"],

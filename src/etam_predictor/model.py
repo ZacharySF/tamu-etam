@@ -15,7 +15,7 @@ import random
 from dataclasses import dataclass, field
 from functools import cache
 from importlib.resources import files
-from math import sqrt
+from math import log, sqrt
 from statistics import NormalDist
 
 from .judge import Judgment
@@ -49,15 +49,70 @@ def cohort_growth_default(cycle: str) -> float:
     return load_data()["cycles"][cycle]["cohort_growth"]
 
 
+def _probit(rate: float, clip: float = 0.005) -> float:
+    return N.inv_cdf(_clamp(rate, clip, 1 - clip))
+
+
+def _counts(cycle_code: str) -> dict[str, tuple[int, int]]:
+    """Per major: (non-auto 1st-choice applicants, holistic 1st-choice placements)."""
+    return {m: (elig - auto, h1) for m, (elig, auto, h1, _, _) in load_data()["outcomes"][cycle_code].items()}
+
+
+def stability_weights(history: list[str], scale: float, shrinkage: float) -> dict[str, float]:
+    """Per major, how much of the last cycle's rate to keep: scale^2 / (scale^2 + J^2), where J^2 is the
+    major's mean squared year-to-year probit jump in `history`, blended with `shrinkage` pseudo-jumps of
+    the all-majors size. Steady majors keep most of their last rate; volatile ones lean on the pool."""
+    min_n = load_data()["model_assumptions"]["cutoff_shift"]["min_applicants"]
+    jumps: dict[str, list[float]] = {}
+    for before, after in zip(history, history[1:]):
+        a, b = _counts(before), _counts(after)
+        for m, (n, h) in b.items():
+            if min(n, a[m][0]) >= min_n:
+                jumps.setdefault(m, []).append(_probit(h / n) - _probit(a[m][1] / a[m][0]))
+    every = [j for v in jumps.values() for j in v]
+    pooled_sq = sum(j * j for j in every) / len(every) if every else 0.5
+    out = {}
+    for m in _counts(history[-1]):
+        js = jumps.get(m, [])
+        out[m] = scale ** 2 / (scale ** 2 + (shrinkage * pooled_sq + sum(j * j for j in js)) / (shrinkage + len(js)))
+    return out
+
+
+def forecast_first(history: list[str], scale: float, shrinkage: float) -> dict[str, float]:
+    """Next cycle's holistic 1st-choice rate per major: z = w * z(last cycle) + (1 - w) * z(all-majors rate),
+    with w from stability_weights. Settings were chosen by replaying 2023-2026 (see replay_log_loss)."""
+    last = _counts(history[-1])
+    pooled = sum(h for _, h in last.values()) / max(1, sum(n for n, _ in last.values()))
+    w = stability_weights(history, scale, shrinkage)
+    return {m: N.cdf(w[m] * _probit(h / n if n else pooled) + (1 - w[m]) * _probit(pooled))
+            for m, (n, h) in last.items()}
+
+
+def replay_log_loss(history: list[str], scale: float, shrinkage: float) -> float:
+    """Applicant-weighted log loss of predicting each cycle in `history` from the cycles before it."""
+    ceiling = load_data()["model_assumptions"]["rate_ceiling"]
+    loss = total = 0.0
+    for i in range(1, len(history)):
+        f = forecast_first(history[:i], scale, shrinkage)
+        for m, (n, h) in _counts(history[i]).items():
+            if n <= 0:
+                continue
+            p = _clamp(f[m], 0.001, ceiling)
+            loss -= h * log(p) + (n - h) * log(1 - p)
+            total += n
+    return loss / total
+
+
 @cache
 def holistic_rates(cycle: str, growth: float | None = None) -> dict[str, Rates]:
     data = load_data()
     cfg = data["cycles"][cycle]
     g = cfg["cohort_growth"] if growth is None else growth
-    k = cfg["smoothing"]
+    k = cfg["lower_smoothing"]
     listing = data["model_assumptions"]["lower_choice_listing_factor"]
     ceiling = data["model_assumptions"]["rate_ceiling"]
-    prior = holistic_rates(cfg["prior_cycle"], g) if "prior_cycle" in cfg else None
+    fc = cfg["forecast"]
+    base = forecast_first(fc["history"], fc["stability_scale"], fc["jump_shrinkage"])
 
     agg = {m: [0.0, 0.0, 0.0, 0.0, 0.0] for m in data["majors"]}  # eligible, auto, non-auto, h1, lower
     for ref, weight in cfg["references"].items():
@@ -72,22 +127,20 @@ def holistic_rates(cycle: str, growth: float | None = None) -> dict[str, Rates]:
     def totals(i: int) -> float:
         return sum(a[i] for a in agg.values())
 
-    total_elig, total_auto, total_holistic, total_h1, total_lower = (totals(i) for i in range(5))
+    total_elig, total_holistic, total_h1, total_lower = totals(0), totals(2), totals(3), totals(4)
     not_placed_first = total_holistic - total_h1
-    # Fixed seats: auto + h1 + lower is a major's capacity, so growth moves g * auto out of h1.
-    pooled_first = max(0.0, total_h1 - g * total_auto) / (total_holistic * (1 + g))
     pooled_lower = total_lower / (not_placed_first * listing * (1 + g))
 
     rates = {}
     for m, (elig, auto, holistic, h1, lower) in agg.items():
-        p_first = prior[m].first if prior else pooled_first
-        p_lower = prior[m].lower if prior else pooled_lower
+        # Fixed seats: the forecast fills rate * applicants seats; growth adds g * auto automatic entries
+        # into those seats and g * applicants more competitors.
+        first = (max(0.0, base[m] * holistic - g * auto) / (holistic * (1 + g))) if holistic > 0 else base[m]
         # Demand for a major as a lower choice is approximated by its share of 1st-choice demand.
         demand = not_placed_first * (elig / total_elig) * listing * (1 + g)
-        first_seats = max(0.0, h1 - g * auto)
         rates[m] = Rates(
-            first=_clamp((first_seats + k * p_first) / (holistic * (1 + g) + k), 0.001, ceiling),
-            lower=_clamp((lower + k * p_lower) / (demand + k), 0.005, ceiling),
+            first=_clamp(first, 0.001, ceiling),
+            lower=_clamp((lower + k * pooled_lower) / (demand + k), 0.005, ceiling),
             applicants=holistic * (1 + g),
             low_data=holistic < LOW_DATA_APPLICANTS,
         )
@@ -191,25 +244,24 @@ def _noise_sd(a: dict) -> float:
 
 
 @cache
-def cutoff_volatility() -> dict[str, float]:
-    """Per-major SD of year-to-year cutoff movement, measured from published outcomes."""
+def cutoff_volatility(cycle: str) -> dict[str, float]:
+    """Per-major SD of the forecast's own misses (probit units), from replaying the cycle's history."""
     data = load_data()
     cfg = data["model_assumptions"]["cutoff_shift"]
-    clip = cfg["rate_clip"]
-
-    def z(rate: float) -> float:
-        return N.inv_cdf(1 - _clamp(rate, clip, 1 - clip))
-
-    jumps: dict[str, tuple[float, float]] = {}  # major -> (jump, weight)
-    for m, (e1, a1, h1, _, _) in data["outcomes"][cfg["from"]].items():
-        e2, a2, h2, _, _ = data["outcomes"][cfg["to"]][m]
-        n1, n2 = e1 - a1, e2 - a2
-        if min(n1, n2) >= cfg["min_applicants"]:
-            jumps[m] = (z(h2 / n2) - z(h1 / n1), min(n1, n2))
-    pooled_sq = sum(w * j ** 2 for j, w in jumps.values()) / sum(w for _, w in jumps.values())
+    fc = data["cycles"][cycle]["forecast"]
+    history = fc["history"]
+    misses: dict[str, list[tuple[float, int]]] = {}
+    for i in range(1, len(history)):
+        f = forecast_first(history[:i], fc["stability_scale"], fc["jump_shrinkage"])
+        before, now = _counts(history[i - 1]), _counts(history[i])
+        for m, (n, h) in now.items():
+            if min(n, before[m][0]) >= cfg["min_applicants"]:
+                misses.setdefault(m, []).append((_probit(h / n, cfg["rate_clip"]) - _probit(f[m], cfg["rate_clip"]), n))
+    every = [x for v in misses.values() for x in v]
+    pooled_sq = sum(n * r * r for r, n in every) / sum(n for _, n in every)
     k = cfg["shrinkage"]
-    return {m: sqrt((k * pooled_sq + jumps[m][0] ** 2) / (k + 1)) if m in jumps else sqrt(pooled_sq)
-            for m in data["majors"]}
+    return {m: sqrt((k * pooled_sq + sum(r * r for r, _ in misses[m])) / (k + len(misses[m]))) if m in misses
+            else sqrt(pooled_sq) for m in data["majors"]}
 
 
 def _threshold(rate: float, cutoff_sd: float) -> float:
@@ -304,7 +356,7 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     elif auto.status in ("qualifies", "pending"):
         probs[0], unresolved = 1.0, 0.0
     else:
-        vol = cutoff_volatility()
+        vol = cutoff_volatility(cycle)
         thresholds = [_threshold(rates[c].first if i == 0 else rates[c].lower, vol[c])
                       for i, c in enumerate(applicant.choices)]
         means = [mu(c, z_app(c)) for c in applicant.choices]
@@ -331,28 +383,20 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     results = [
         ChoiceResult(i + 1, code, majors[code]["name"], majors[code]["campus"], probs[i],
                      rates[code].first, rates[code].lower, rates[code].low_data, round(eff[code], 3),
-                     round(cutoff_volatility()[code], 3))
+                     round(cutoff_volatility(cycle)[code], 3))
         for i, code in enumerate(applicant.choices)
     ]
+    fc = cfg["forecast"]
     assumptions = [
         "Automatic entry and eligibility follow the published Class of 2029/2030 rules exactly.",
-        f"Holistic odds are calibrated to official ETAM outcomes ({', '.join(cfg['references'])}), adjusted for an "
-        f"applicant pool {growth:+.0%} vs those cycles with each major's seats held fixed. Default basis: "
-        f"{cfg['cohort_growth_basis']}",
-        "Recent trend: the spring ETAM pool is flat (3,037 to 3,130, 2023-2026) but the automatic-entry share fell "
-        "from 39% to 30%, so more applicants compete in holistic review. Majors that placed nearly everyone may "
-        "have spare seats, so growth may overstate their tightening.",
-        "TAMU does not publish holistic-review weights. GPA is weighted most, then application strength. Applicant GPAs "
-        f"are modelled as Normal(mean {pool['mean']:.2f}, sd {pool['sd']}), pinned so {pool['auto_share']:.0%} reach 3.75, "
-        "matching the published automatic-entry share.",
-        f"Major-weighted GPA = {1 - a['relevant_course_blend']:.0%} cumulative GPA + {a['relevant_course_blend']:.0%} your "
-        "hours-weighted average grade in that major's key courses (e.g. PHYS 206 and MATH for MEEN), using catalog credit hours.",
-        "Cutoffs move between cycles, and each major's uncertainty is measured from its own SP25-to-SP26 jump "
-        "(blended with the college-wide typical jump): ELEN (92% to 42%) and CPEN (70% to 92%) get wide bands, "
-        f"MEEN, AERO, CHEN and CVEN narrow ones. No major's rate is taken above {a['rate_ceiling']:.0%}.",
-        "The real application includes three essays this tool does not read; the resume/portfolio score stands in for them.",
-        "Historically 100% of eligible applicants received some offer, so 'not placed in a listed choice' usually "
-        "means placement in whichever listed major still has room.",
+        f"Holistic odds forecast each major's rate from official ETAM outcomes {fc['history'][0]}-{fc['history'][-1]}: "
+        "last cycle's rate, pulled toward the all-majors rate more for majors whose rates have swung (settings chosen by "
+        f"replaying past cycles), with each major's seats fixed and the pool {growth:+.0%}.",
+        f"GPA counts most, then application strength. Applicant GPAs ~ Normal(mean {pool['mean']:.2f}, sd {pool['sd']}), "
+        f"pinned so {pool['auto_share']:.0%} reach 3.75 as in the published automatic-entry share.",
+        "Each major's uncertainty is the size of the forecast's own past misses for that major.",
+        "The real application includes three essays this tool does not read; the resume score stands in for them.",
+        "Unplaced applicants have historically still received an offer, sometimes in a major they did not list.",
     ]
     return Prediction(cycle, cfg["label"], elig, auto, results, max(0.0, unresolved), first_range,
                       applicant.judgment is None, growth, gpa_from_list, list_hours, warnings, assumptions)

@@ -3,9 +3,16 @@
   "sources": [
     {"label": "ETAM Summary Spring 2026 (applied Spring 2026, entered Fall 2026)", "url": "https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM_Summary_SP26.pdf"},
     {"label": "ETAM Summary Calendar Year 2025 (Spring 2025 + Fall 2025 cycles)", "url": "https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM-Summary-CY25-28Jan2026.pdf"},
+    {"label": "ETAM Summary Calendar Year 2024", "url": "https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM_Summary_CY24_22Jan25.pdf"},
+    {"label": "ETAM placement outcomes 2023", "url": "https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM-2023-placement-outcomes-report-31Jan2023.pdf"},
     {"label": "General Engineering Class of 2029 requirements", "url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2029.html"},
     {"label": "General Engineering Class of 2030 requirements", "url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html"},
-    {"label": "ETAM application process and guidelines", "url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/application-preview.html"}
+    {"label": "ETAM application process and guidelines", "url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/application-preview.html"},
+    {"label": "National Merit Semifinalists: direct admission to a major (from Fall 2025)", "url": "https://engineering.tamu.edu/admissions-and-aid/incoming-students/national-merit-semifinalists.html"},
+    {"label": "Fall 2026 freshman class, 12,645 (Texas A&M Today, Oct 29 2026)", "url": "https://stories.tamu.edu/news/2026/10/29/texas-am-delivers-an-education-that-pays-dividends-for-a-lifetime/"},
+    {"label": "Common Data Set 2025-26, C1: 12,484 first-year enrolled", "url": "https://www.collegedata.fyi/schools/texas-am/2025-26"},
+    {"label": "Common Data Set 2024-25, C1: 12,498 first-year enrolled", "url": "https://www.collegedata.fyi/schools/texas-am/2024-25"},
+    {"label": "Registrar grade reports: cumulative GPA by college and class (Engineering, Spring 2025 and 2026)", "url": "https://web-as.tamu.edu/gradereports"}
   ],
   "majors": {
     "AERO":    {"name": "Aerospace Engineering", "campus": "College Station", "family": "mechanical"},
@@ -42,7 +49,11 @@
   "published_totals": {
     "SP26": [3130, 928, 1354, 420, 348],
     "SP25": [3146, 1092, 1382, 295, 313],
-    "FA25": [728, 44, 397, 103, 152]
+    "FA25": [728, 44, 397, 103, 152],
+    "SP24": [3249, 1231, 1185, 443, 315],
+    "FA24": [980, 57, 490, 209, 189],
+    "SP23": [3037, 1187, 1107, 348, 339],
+    "FA23": [950, 67, 422, 144, 231]
   },
   "outcomes": {
     "SP26": {
@@ -80,27 +91,78 @@
       "MEEN": [119, 18, 20, 0, 0], "MXET-CS": [20, 0, 20, 10, 17], "MXET-GV": [0, 0, 0, 0, 0],
       "MXET-MC": [4, 0, 4, 0, 0], "NUEN": [25, 1, 17, 7, 7], "OCEN-CS": [6, 0, 6, 2, 2],
       "OCEN-GV": [6, 0, 6, 0, 2], "PETE": [22, 2, 20, 9, 15]
+    },
+    "SP24": {
+      "AERO": [281, 138, 46, 2, 0], "AREN": [45, 5, 34, 13, 5], "BAEN": [11, 2, 9, 4, 8],
+      "BMEN": [175, 57, 90, 0, 0], "CHEN": [168, 54, 111, 6, 11], "CVEN": [170, 33, 106, 40, 21],
+      "CPEN": [392, 146, 64, 0, 0], "CPSC-CS": [463, 338, 76, 7, 2], "CPSC-GV": [4, 0, 4, 2, 4],
+      "DAEN": [49, 5, 16, 23, 0], "ELEN": [303, 98, 174, 103, 0], "ESET": [34, 2, 28, 23, 41],
+      "EVEN": [11, 3, 8, 5, 3], "IDIS-CS": [75, 5, 70, 29, 71], "IDIS-FW": [0, 0, 0, 0, 0],
+      "INEN": [107, 17, 54, 36, 13], "ITDE-CS": [29, 7, 8, 8, 1], "ITDE-GV": [0, 0, 0, 0, 0],
+      "ITDE-MC": [3, 0, 3, 0, 0], "MMET": [37, 1, 16, 37, 38], "MSEN": [37, 8, 26, 17, 14],
+      "MEEN": [681, 272, 123, 11, 3], "MXET-CS": [45, 11, 23, 32, 31], "MXET-GV": [0, 0, 0, 0, 0],
+      "MXET-MC": [0, 0, 0, 1, 2], "NUEN": [57, 19, 34, 12, 2], "OCEN-CS": [12, 1, 11, 13, 11],
+      "OCEN-GV": [2, 0, 2, 0, 0], "PETE": [58, 9, 49, 19, 34]
+    },
+    "FA24": {
+      "AERO": [57, 5, 26, 8, 1], "AREN": [20, 1, 18, 18, 8], "BAEN": [1, 0, 1, 4, 3],
+      "BMEN": [41, 4, 23, 0, 0], "CHEN": [45, 4, 28, 6, 3], "CVEN": [101, 5, 45, 17, 4],
+      "CPEN": [49, 1, 14, 0, 0], "CPSC-CS": [54, 13, 7, 0, 0], "CPSC-GV": [2, 0, 2, 3, 3],
+      "DAEN": [22, 1, 3, 2, 0], "ELEN": [116, 1, 59, 0, 0], "ESET": [15, 0, 15, 27, 38],
+      "EVEN": [9, 0, 8, 4, 2], "IDIS-CS": [53, 0, 53, 19, 32], "IDIS-FW": [0, 0, 0, 0, 0],
+      "INEN": [55, 0, 31, 15, 9], "ITDE-CS": [9, 0, 5, 3, 0], "ITDE-GV": [0, 0, 0, 0, 0],
+      "ITDE-MC": [1, 0, 1, 0, 0], "MMET": [36, 1, 15, 17, 13], "MSEN": [15, 0, 14, 9, 7],
+      "MEEN": [182, 21, 28, 2, 1], "MXET-CS": [17, 0, 16, 19, 28], "MXET-GV": [0, 0, 0, 0, 0],
+      "MXET-MC": [1, 0, 1, 0, 0], "NUEN": [19, 0, 18, 4, 14], "OCEN-CS": [10, 0, 9, 8, 7],
+      "OCEN-GV": [2, 0, 2, 0, 0], "PETE": [48, 0, 48, 24, 16]
+    },
+    "SP23": {
+      "AERO": [307, 131, 46, 8, 0], "AREN": [43, 6, 37, 13, 4], "BAEN": [11, 1, 10, 3, 8],
+      "BMEN": [155, 62, 73, 0, 0], "CHEN": [187, 82, 96, 10, 4], "CVEN": [158, 23, 116, 31, 22],
+      "CPEN": [261, 94, 92, 0, 0], "CPSC-CS": [598, 383, 17, 0, 0], "CPSC-GV": [6, 1, 2, 4, 7],
+      "DAEN": [35, 3, 6, 20, 12], "ELEN": [210, 69, 129, 74, 69], "ESET": [32, 5, 27, 17, 47],
+      "EVEN": [19, 4, 14, 5, 1], "IDIS-CS": [80, 4, 76, 26, 52], "IDIS-FW": [0, 0, 0, 0, 0],
+      "INEN": [110, 23, 50, 25, 8], "ITDE-CS": [22, 7, 11, 7, 2], "ITDE-GV": [0, 0, 0, 0, 1],
+      "ITDE-MC": [0, 0, 0, 0, 2], "MMET": [29, 0, 26, 25, 22], "MSEN": [25, 6, 18, 17, 11],
+      "MEEN": [587, 238, 144, 5, 1], "MXET-CS": [49, 13, 36, 16, 35], "MXET-GV": [0, 0, 0, 0, 0],
+      "MXET-MC": [1, 0, 1, 0, 0], "NUEN": [35, 12, 23, 18, 15], "OCEN-CS": [27, 4, 23, 8, 9],
+      "OCEN-GV": [1, 0, 1, 1, 0], "PETE": [49, 16, 33, 15, 7]
+    },
+    "FA23": {
+      "AERO": [81, 7, 19, 5, 2], "AREN": [20, 0, 20, 16, 8], "BAEN": [6, 0, 6, 3, 6],
+      "BMEN": [46, 1, 22, 0, 0], "CHEN": [43, 5, 25, 3, 3], "CVEN": [84, 4, 49, 12, 8],
+      "CPEN": [67, 2, 8, 0, 0], "CPSC-CS": [68, 9, 3, 0, 0], "CPSC-GV": [2, 0, 1, 1, 2],
+      "DAEN": [22, 0, 3, 3, 0], "ELEN": [81, 3, 48, 0, 0], "ESET": [17, 0, 14, 15, 31],
+      "EVEN": [11, 3, 7, 1, 1], "IDIS-CS": [71, 1, 70, 21, 45], "IDIS-FW": [0, 0, 0, 0, 0],
+      "INEN": [43, 1, 16, 11, 27], "ITDE-CS": [9, 0, 1, 2, 0], "ITDE-GV": [0, 0, 0, 0, 0],
+      "ITDE-MC": [3, 1, 2, 0, 0], "MMET": [26, 0, 14, 12, 14], "MSEN": [10, 1, 8, 6, 12],
+      "MEEN": [162, 25, 13, 1, 4], "MXET-CS": [16, 0, 15, 10, 27], "MXET-GV": [0, 0, 0, 0, 0],
+      "MXET-MC": [1, 0, 1, 0, 0], "NUEN": [16, 0, 16, 11, 12], "OCEN-CS": [12, 1, 11, 6, 7],
+      "OCEN-GV": [6, 0, 6, 0, 1], "PETE": [27, 3, 24, 5, 21]
     }
   },
   "cycles": {
     "spring-2027": {
       "label": "Spring 2027 cycle (apply March-April 2027, decisions July 2027)",
-      "classes": "Class of 2030 (2nd semester), Class of 2029 (4th semester)",
-      "references": {"SP26": 0.75, "SP25": 0.25},
-      "smoothing": 2,
-      "cohort_growth": 0.02,
-      "cohort_growth_basis": "Class of 2030 entered with 12,645 freshmen (fall 2026) vs 12,484 (fall 2025, behind SP26) and 12,124 (fall 2024, behind SP25): +1.3% and +4.3%, weighted 75/25. University-wide; TAMU publishes no engineering-specific first-year count."
+      "classes": "Class of 2030 (2nd semester), spring-start Class of 2029 (3rd), Class of 2029 (4th)",
+      "rules_url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html",
+      "references": {"SP26": 1.0},
+      "forecast": {"history": ["SP23", "SP24", "SP25", "SP26"], "stability_scale": 0.9, "jump_shrinkage": 4},
+      "lower_smoothing": 2,
+      "cohort_growth": 0.013,
+      "cohort_growth_basis": "Class of 2030: 12,645 freshmen (fall 2026) vs 12,484 (fall 2025, the class behind SP26; Common Data Set): +1.3%. University-wide; no engineering-specific count is published."
     },
     "fall-2026": {
       "label": "Fall 2026 cycle (applied Oct 30-Dec 3 2026, decisions Jan 6-14 2027)",
-      "classes": "Class of 2029 (3rd semester), spring-start Class of 2029 (2nd semester)",
+      "classes": "Class of 2029 (3rd semester), spring-start Class of 2029 (2nd), spring-start Class of 2028 (4th)",
+      "rules_url": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2029.html",
       "references": {"FA25": 1.0},
-      "smoothing": 8,
-      "prior_cycle": "spring-2027",
+      "forecast": {"history": ["FA23", "FA24", "FA25"], "stability_scale": 0.9, "jump_shrinkage": 4},
+      "lower_smoothing": 8,
       "gpa_pool_from": "spring-2027",
       "gpa_pool_max": 4.0,
-      "cohort_growth": 0.03,
-      "cohort_growth_basis": "Fall 2026 applicants are mostly the Class of 2029 (12,484 freshmen, fall 2025) vs the Class of 2028 behind FA25 (12,124): +3.0%. Fall pools are volatile (980 in FA24 vs 728 in FA25)."
+      "cohort_growth": 0.0,
+      "cohort_growth_basis": "Class of 2029: 12,484 freshmen (fall 2025) vs 12,498 (fall 2024, behind FA25), both Common Data Set: -0.1%, so 0%. Fall pools are volatile (980 in FA24 vs 728 in FA25)."
     }
   },
   "cohort_growth_limits": [-0.3, 0.5],
@@ -110,11 +172,15 @@
     "fall": {"2023": [950, 67], "2024": [980, 57], "2025": [728, 44]},
     "source": "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/placement.html"
   },
+  "notes": {
+    "idis_fort_worth": "CY25 reports Industrial Distribution as one row; SP25/FA25 IDIS-FW = 0 is an assumption, not the PDF.",
+    "national_merit": "From Fall 2025, National Merit Semifinalists are admitted directly to a major, so SP26 is the first spring pool without most of them; part of the auto-entry share drop (34.7% to 29.6%) may be that, not weaker grades."
+  },
   "default_cycle": "spring-2027",
   "model_assumptions": {
     "note": "TAMU does not publish holistic-review weights or GPA distributions. These values are modelling assumptions, not published policy.",
-    "holistic_gpa_pool": {"sd": 0.5, "min": 2.0, "auto_gpa": 3.75},
-    "holistic_gpa_pool_note": "GPA of eligible applicants ~ Normal(mean, 0.5) above 2.0; mean is solved so the share at or above 3.75 equals the published automatic-entry share (about 31% in spring). Fall applicants at 3.75+ usually cannot use automatic entry (semester rules), so the fall holistic pool extends to 4.0.",
+    "holistic_gpa_pool": {"sd": 0.57, "min": 2.0, "auto_gpa": 3.75},
+    "holistic_gpa_pool_note": "GPA of eligible applicants ~ Normal(mean, 0.57) above 2.0. sd 0.57 is the best Normal fit to the Registrar's cumulative GPA report for Engineering freshmen + sophomores (Spring 2025 and 2026, https://web-as.tamu.edu/gradereports). The mean is solved so the share at or above 3.75 equals the latest spring automatic-entry share (29.6% in SP26). Fall applicants at 3.75+ usually cannot use automatic entry (semester rules), so the fall holistic pool extends to 4.0.",
     "weight_gpa": 0.80,
     "weight_application": 0.25,
     "application_fit_share": 0.3,
@@ -126,10 +192,10 @@
     "seed": 2027,
     "rate_ceiling": 0.95,
     "rate_ceiling_note": "No holistic rate is treated as certain: capacity shifts year to year and applicants self-select (weaker students may avoid listing a major first).",
-    "cutoff_shift": {"from": "SP25", "to": "SP26", "min_applicants": 15, "shrinkage": 2, "rate_clip": 0.02},
-    "cutoff_shift_note": "Year-to-year movement of each major's holistic cutoff, measured from SP25 to SP26 as the change in Phi^-1(1 - rate). Pooled = applicant-weighted RMS over majors with 15+ non-auto applicants both years (about 0.66). Each major blends its own jump with the pooled value: tau_m^2 = (2 * pooled^2 + jump_m^2) / 3. ELEN (92% to 42%) gets the widest band; MEEN, AERO, CHEN, CVEN (stable) the narrowest.",
+    "cutoff_shift": {"min_applicants": 15, "shrinkage": 2, "rate_clip": 0.005},
+    "cutoff_shift_note": "Cutoff uncertainty per major is the size of the forecast's own past misses: the cycle's forecast method is replayed over its history (each cycle predicted from the ones before) and the miss is z(actual rate) - z(forecast). Pooled = applicant-weighted RMS over majors with 15+ non-auto applicants; each major blends its misses with the pooled value: tau_m^2 = (2 * pooled^2 + sum misses^2) / (2 + n).",
     "relevant_courses": {
-      "mechanical": ["PHYS 206", "ENGR 216", "PHYS 216", "MATH 151", "MATH 152", "MATH 251", "MATH 253"],
+      "mechanical": ["PHYS 206", "PHYS 207", "ENGR 216", "PHYS 216", "MATH 151", "MATH 152", "MATH 251", "MATH 253", "CHEM 107", "CHEM 119"],
       "electrical": ["PHYS 207", "ENGR 102", "ENGR 217", "PHYS 217", "MATH 152", "CSCE 120", "CSCE 121"],
       "computing": ["ENGR 102", "CSCE 120", "CSCE 121", "CSCE 222", "MATH 151", "MATH 152", "MATH 304"],
       "chemical": ["CHEM 107", "CHEM 119", "CHEM 120", "MATH 151", "MATH 152", "PHYS 206"],

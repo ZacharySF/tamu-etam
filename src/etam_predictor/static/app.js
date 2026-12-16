@@ -19,9 +19,13 @@ const LEADS = ["#ff7ac0", "#a78bfa", "#ffc6a8", "#c6b5d5", "#e45fd0"];
 const MAX_ATTACHMENTS = 4;
 const SOURCES = {
   results: "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/placement.html",
-  rules: "https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html",
-  enrollment: "https://stories.tamu.edu/news/2026/10/29/texas-am-delivers-an-education-that-pays-dividends-for-a-lifetime/",
+  fresh2026: "https://stories.tamu.edu/news/2026/10/29/texas-am-delivers-an-education-that-pays-dividends-for-a-lifetime/",
+  fresh2025: "https://www.collegedata.fyi/schools/texas-am/2025-26",
+  fresh2024: "https://www.collegedata.fyi/schools/texas-am/2024-25",
+  method: "methodology.pdf",
 };
+const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+const rulesUrl = () => meta.cycles[$("cycle").value].rules_url;
 
 let meta = null;
 let judgment = null;
@@ -244,7 +248,7 @@ function collect() {
     semester: parseInt($("semester").value, 10),
     start_math: $("start_math").value,
     campus: $("campus").value,
-    full_time: $("full_time").checked,
+    full_time: !$("part_time").checked,
     national_merit: $("national_merit").checked,
     honor_violation: $("honor_violation").checked,
     incomplete: $("incomplete").checked,
@@ -281,7 +285,7 @@ async function runPredict() {
   }
 }
 
-const volatility = (v) => (v >= 0.8 ? "jumpy cutoff" : v <= 0.6 ? "steady cutoff" : "moving cutoff");
+const volatility = (v) => (v >= 0.75 ? "jumpy cutoff" : v <= 0.6 ? "steady cutoff" : "moving cutoff");
 
 function rings(choices) {
   const size = 200, c = size / 2;
@@ -354,7 +358,7 @@ function renderResults(r) {
       <div class="panel"><h2>Eligibility</h2><ul class="checklist">${groups}</ul>${listItems(e.issues)}</div>
       <div class="panel"><h2>Automatic entry</h2>${listItems(r.auto_entry.reasons)}</div>
     </div>
-    <p class="basis">From <a href="${SOURCES.results}" target="_blank" rel="noopener">official ETAM results</a> and <a href="${SOURCES.rules}" target="_blank" rel="noopener">rules</a>, pool ${r.cohort_growth >= 0 ? "+" : ""}${Math.round(r.cohort_growth * 100)}%. Unofficial; cutoffs change every year.</p>`;
+    <p class="basis">From ${link(SOURCES.results, "official ETAM results")} and ${link(rulesUrl(), "rules")}, pool ${r.cohort_growth >= 0 ? "+" : ""}${Math.round(r.cohort_growth * 100)}%. ${link(SOURCES.method, "How the math works (PDF)")}. Unofficial; cutoffs change every year.</p>`;
 
   $("results").querySelectorAll("[data-count]").forEach((el) => countUp(el));
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -465,7 +469,8 @@ async function init() {
   const cycleNote = () => {
     const c = meta.cycles[cycle.value];
     $("cohort_growth").value = Math.round(c.cohort_growth * 100);
-    $("cohort-note").innerHTML = `Default from <a href="${SOURCES.enrollment}" target="_blank" rel="noopener">TAMU freshman class growth</a>. Raise it for a bigger class.`;
+    $("cohort-note").innerHTML = `Default from freshman class sizes (${link(SOURCES.fresh2024, "2024")}, ${link(SOURCES.fresh2025, "2025")}, ${link(SOURCES.fresh2026, "2026")}). Raise it for a bigger class.`;
+    $("rules-link").href = c.rules_url;
   };
   cycle.onchange = () => { cycleNote(); judgment = null; $("judgment").hidden = true; };
   cycleNote();

@@ -235,7 +235,9 @@ select:not(.ps-native) { width: 100%; padding: 12px 14px; border-radius: var(--r
 table .ps-button { padding: 9px 11px; font-size: 14px; }
 
 /* Checks: kitty's blossom tick blooms */
-.checks { display: grid; gap: 2px; }
+.checks { display: grid; gap: 2px; min-width: 0; }
+fieldset.checks { margin: 0 0 16px; }
+.checks legend { float: left; width: 100%; padding: 0; margin-bottom: 6px; font: 600 15px/1.4 var(--sans); color: var(--ink); }
 .check { display: flex; align-items: center; gap: 12px; padding: 9px 0; cursor: pointer; transition: translate 200ms var(--glide); }
 .check:hover { translate: 3px 0; }
 input[type="checkbox"] {

@@ -30,13 +30,36 @@ def test_transcribed_outcomes_match_published_totals():
         assert [sum(col) for col in zip(*rows)] == totals, cycle
 
 
-def test_spring_rates_reflect_recent_competitiveness():
-    rates = holistic_rates("spring-2027")
-    assert rates["CPSC-CS"].first > 0.9  # every non-auto CS 1st-choice applicant placed in SP26
-    assert rates["MEEN"].first < 0.35
-    assert 0.4 < rates["ELEN"].first < 0.6  # ELEN tightened sharply from SP25 to SP26
+def test_forecast_shrinks_last_spring_toward_the_all_majors_rate():
+    # Past cycles regress toward the all-majors rate (CS: 8% -> 61% -> 97% -> 100% of holistic applicants),
+    # so each forecast sits between the major's last rate and the pooled rate.
+    rates = holistic_rates("spring-2027", 0.0)
+    sp26 = load_data()["outcomes"]["SP26"]
+    pooled = sum(r[2] for r in sp26.values()) / sum(r[0] - r[1] for r in sp26.values())
+    for major in ("MEEN", "ELEN", "AERO", "CHEN", "INEN"):
+        elig, auto, h1, _, _ = sp26[major]
+        last = h1 / (elig - auto)
+        assert min(last, pooled) < rates[major].first < max(last, pooled), major
     assert rates["MEEN"].lower < 0.02  # MEEN placed 1 lower-choice student in each spring
     assert rates["IDIS-CS"].lower > 0.9
+
+
+def test_backtested_forecast_beats_carrying_last_cycle_forward():
+    from etam_predictor.model import replay_log_loss
+    for cycle in ("spring-2027", "fall-2026"):
+        fc = load_data()["cycles"][cycle]["forecast"]
+        chosen = replay_log_loss(fc["history"], fc["stability_scale"], fc["jump_shrinkage"])
+        carry = replay_log_loss(fc["history"], 1e9, fc["jump_shrinkage"])  # weight 1 on the last cycle
+        assert chosen < carry - 0.02, cycle
+
+
+def test_steady_majors_keep_more_of_their_last_rate_than_volatile_ones():
+    # MEEN placed 41%, 30%, 29%, 28% of holistic applicants (2023-2026); CS placed 8%, 61%, 97%, 100%.
+    from etam_predictor.model import stability_weights
+    fc = load_data()["cycles"]["spring-2027"]["forecast"]
+    w = stability_weights(fc["history"], fc["stability_scale"], fc["jump_shrinkage"])
+    assert w["CPSC-CS"] < w["ELEN"] < w["MEEN"] < 1
+    assert 0 < w["CPSC-CS"]
 
 
 def test_fall_cycle_uses_fall_data():
@@ -134,8 +157,8 @@ def test_major_weighted_gpa_weights_key_courses_by_credit_hours():
     courses = [Course("MATH 151", "C") if c.code == "MATH 151" else c for c in courses]
     pred = predict(applicant(courses=courses + [Course("ENGR 216", "IP"), Course("PHYS 206", "IP"), Course("MATH 152", "IP")]),
                    "spring-2027")
-    # MEEN key courses graded: PHYS 216 A (2 h), MATH 151 C (4 h) -> 16/6, not the unweighted 3.0.
-    assert pred.choices[0].effective_gpa == pytest.approx(0.75 * 3.4 + 0.25 * 16 / 6, abs=1e-3)
+    # MEEN key courses graded: PHYS 216 A (2 h), MATH 151 C (4 h), CHEM 119 B (4 h) -> 28/10, not the unweighted 3.0.
+    assert pred.choices[0].effective_gpa == pytest.approx(0.75 * 3.4 + 0.25 * 28 / 10, abs=1e-3)
 
 
 def test_warns_when_entered_gpa_disagrees_with_listed_classes():
@@ -161,7 +184,8 @@ def test_gpa_pool_reproduces_the_published_auto_entry_share():
     from etam_predictor.model import gpa_pool
     data = load_data()
     totals = data["published_totals"]
-    share = (0.75 * totals["SP26"][1] + 0.25 * totals["SP25"][1]) / (0.75 * totals["SP26"][0] + 0.25 * totals["SP25"][0])
+    refs = data["cycles"]["spring-2027"]["references"]
+    share = sum(w * totals[c][1] for c, w in refs.items()) / sum(w * totals[c][0] for c, w in refs.items())
     pool = gpa_pool("spring-2027")
     dist = NormalDist(pool["mean"], pool["sd"])
     above = 1 - dist.cdf(3.75)
@@ -178,13 +202,14 @@ def test_model_reproduces_published_holistic_rates_over_the_applicant_pool():
     grid = [NormalDist().inv_cdf((i + 0.5) / 60) for i in range(60)]
     for major in ("MEEN", "AERO", "ELEN", "CHEN"):
         rate = rates[major].first
-        vol = cutoff_volatility()[major]
+        vol = cutoff_volatility("spring-2027")[major]
         avg = sum(holistic_first_probability(zg, za, rate, vol) for zg in grid for za in grid) / len(grid) ** 2
         assert avg == pytest.approx(rate, abs=0.02), major
 
 
-def test_majors_that_jumped_between_years_get_wider_cutoff_uncertainty():
+def test_majors_whose_rates_swung_get_wider_cutoff_uncertainty():
+    # CS went 8% -> 100% of holistic applicants over 2023-2026; AERO, MEEN and CVEN stayed within a few points.
     from etam_predictor.model import cutoff_volatility
-    vol = cutoff_volatility()
-    assert vol["ELEN"] > vol["CPEN"] > vol["MEEN"]
-    assert vol["AERO"] < vol["NUEN"]
+    vol = cutoff_volatility("spring-2027")
+    for steady in ("AERO", "MEEN", "CVEN"):
+        assert vol["CPSC-CS"] > vol[steady] + 0.3, steady

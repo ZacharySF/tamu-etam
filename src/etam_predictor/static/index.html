@@ -69,6 +69,11 @@
       </label>
     </div>
 
+    <label class="switch-row panel">
+      <input type="checkbox" id="national_merit" role="switch">
+      <span><strong>National Merit Semifinalist / Finalist</strong><small>Automatic entry at any GPA, if the rules below are met.</small></span>
+    </label>
+
     <details class="panel predict" id="project-panel">
       <summary>Not sure? Predict my GPA</summary>
       <div class="grid">
@@ -91,19 +96,19 @@
       </div>
     </details>
 
-    <div class="panel checks">
-      <label class="check"><input type="checkbox" id="full_time" checked><span>Full-time every semester</span></label>
-      <label class="check"><input type="checkbox" id="national_merit"><span>National Merit Semifinalist/Finalist</span></label>
-      <label class="check"><input type="checkbox" id="honor_violation"><span>Honor code violation</span></label>
-      <label class="check"><input type="checkbox" id="incomplete"><span>Incomplete (I) grade</span></label>
-    </div>
+    <fieldset class="panel checks">
+      <legend>Anything that cancels automatic entry?</legend>
+      <label class="check"><input type="checkbox" id="part_time"><span>A part-time semester</span></label>
+      <label class="check"><input type="checkbox" id="honor_violation"><span>An honor code violation</span></label>
+      <label class="check"><input type="checkbox" id="incomplete"><span>An incomplete (I) grade</span></label>
+    </fieldset>
   </section>
 
   <section class="step slide" data-step="2" aria-roledescription="slide" aria-label="Step 3 of 6: Classes">
     <span class="slide-num" aria-hidden="true">03</span>
     <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
     <h1>Classes</h1>
-    <p class="lede">2 of each, taken at TAMU with a C or better. <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html" target="_blank" rel="noopener">Rules</a></p>
+    <p class="lede">2 of each, taken at TAMU with a C or better. <a id="rules-link" href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html" target="_blank" rel="noopener">Rules</a></p>
     <label class="switch-row panel">
       <input type="checkbox" id="courses_unknown" role="switch">
       <span><strong>Don't know them yet</strong><small>Use my GPA only.</small></span>

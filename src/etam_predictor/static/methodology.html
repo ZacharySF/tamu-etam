@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How the ETAM predictor's math works</title>
+<style>
+  @font-face { font-family: "Hanken Grotesk"; src: url("fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist Mono"; src: url("fonts/geist-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+  @page { size: Letter; margin: 0.75in 0.8in; }
+  :root { --ink: #2a1f33; --muted: #6d5f78; --accent: #8a3f9e; --pink: #c2477f; --rule: #e6d9ec; --tint: #faf5fc; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Hanken Grotesk", system-ui, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 21pt; line-height: 1.15; margin: 0 0 4pt; color: var(--accent); }
+  h2 { font-size: 13pt; margin: 18pt 0 4pt; color: var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 12pt 0 2pt; break-after: avoid; }
+  p, li { margin: 0 0 6pt; }
+  ul, ol { padding-left: 16pt; margin: 0 0 6pt; }
+  a { color: var(--pink); text-decoration: none; }
+  .lede { color: var(--muted); font-size: 11pt; margin-bottom: 10pt; }
+  .meta { font: 8.5pt "Geist Mono", monospace; color: var(--muted); border-bottom: 1px solid var(--rule); padding-bottom: 8pt; margin-bottom: 12pt; }
+  .eq { font: 9.5pt/1.6 "Geist Mono", monospace; background: var(--tint); border-left: 3px solid var(--accent); padding: 6pt 10pt; margin: 4pt 0 8pt; white-space: pre-wrap; break-inside: avoid; }
+  code { font: 9pt "Geist Mono", monospace; background: var(--tint); padding: 0 2pt; border-radius: 2pt; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9.5pt; break-inside: avoid; }
+  th, td { text-align: left; padding: 3pt 6pt; border-bottom: 1px solid var(--rule); }
+  th { color: var(--muted); font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.pick td { font-weight: 700; }
+  .note { color: var(--muted); font-size: 9.5pt; }
+  .flow { display: flex; gap: 6pt; margin: 6pt 0 10pt; font-size: 9pt; }
+  .flow div { flex: 1; border: 1px solid var(--rule); border-radius: 4pt; padding: 5pt 7pt; background: var(--tint); }
+  .flow b { display: block; color: var(--accent); }
+  .sources li { font-size: 9.5pt; }
+</style>
+</head>
+<body>
+
+<h1>How the ETAM predictor's math works</h1>
+<p class="lede">An unofficial estimate of your chances of placement in each major you rank in Texas A&amp;M Engineering's
+Entry to a Major (ETAM) process. Texas A&amp;M does not publish how holistic review weighs applicants, so everything past
+the published rules is a statistical model fitted to the official outcome reports.</p>
+<div class="meta">Data: official ETAM outcomes, spring 2023–2026 and fall 2023–2025 · Rules: Classes of 2029 and 2030 · Not affiliated with Texas A&amp;M</div>
+
+<div class="flow">
+  <div><b>1 · Rules</b>Eligible? Automatic entry? Published rules, applied exactly.</div>
+  <div><b>2 · Seats</b>Forecast each major's holistic placement rate for the coming cycle.</div>
+  <div><b>3 · You</b>Place your GPA and application score inside the applicant pool.</div>
+  <div><b>4 · Cascade</b>Simulate 20,000 review outcomes down your ranked list.</div>
+</div>
+
+<h2>1. Eligibility and automatic entry</h2>
+<p>These follow the published <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html">Class of 2030</a>
+and <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2029.html">Class of 2029</a> requirements, with no modelling.</p>
+<ul>
+  <li><b>Eligible</b>: two math, two science and two engineering ETAM courses at Texas A&amp;M with a C or better, plus a cumulative and
+  term GPA of at least 2.0. In-progress classes count as "pending", meaning the estimate assumes they end with a C or better.</li>
+  <li><b>Automatic entry</b> to your 1st choice: a 3.75+ cumulative GPA, full-time, no honor violation and no incomplete grade, applying in
+  semester 2 if you started in MATH 151 or higher, or semester 3 if you started in MATH 150.</li>
+  <li><b>National Merit</b>: from Fall 2025, Semifinalists are <a href="https://engineering.tamu.edu/admissions-and-aid/incoming-students/national-merit-semifinalists.html">admitted directly to a major</a>.
+  Only those who chose General Engineering go through ETAM, and for them automatic entry applies at any GPA, under the same conditions.</li>
+</ul>
+<p>If you qualify, your 1st choice is 100%. Otherwise you are in <b>holistic review</b>, which is everything below.</p>
+
+<h2>2. Forecasting each major's holistic placement rate</h2>
+<p>For each major <i>m</i> and past cycle, the official reports give the number of 1st-choice applicants who did not get automatic
+entry (<i>n</i>) and how many of them were placed in that major by holistic review (<i>h</i>). The holistic rate is <i>r = h / n</i>.
+Rates are compared on the probit scale, <i>z(r) = Φ<sup>−1</sup>(r)</i> clipped to [0.5%, 99.5%], where a cutoff that moves by the same
+amount changes <i>z</i> by the same amount whether a major is easy or hard.</p>
+
+<h3>Rates swing, so the forecast leans on the pool</h3>
+<p>Holistic rates move a lot from year to year. Computer Science placed 8%, 61%, 97% and 100% of these applicants in spring 2023–2026;
+ELEN went from 92% to 42% in a single year. A major's last rate on its own is a noisy forecast, so it is pulled toward the
+all-majors rate <i>r̄</i> of the last cycle (61.5% in spring 2026). The size of the pull depends on how much that major has swung before:</p>
+<div class="eq">jump      j(m,t) = z(r[m,t]) − z(r[m,t−1])
+swing²    J²(m)  = (k · J̄² + Σ j(m,t)²) / (k + n_m)
+weight    w(m)   = c² / (c² + J²(m))
+forecast  z(r̂_m) = w(m) · z(r[m,last]) + (1 − w(m)) · z(r̄[last])</div>
+<p>Jumps count only when the major had 15+ such applicants in both cycles. J̄² is the mean squared jump over all majors, which
+stands in for <i>k</i> = 4 extra jumps so that a major with a short history is not judged on one or two years; <i>c</i> = 0.9.
+Steady majors keep about two-thirds of their last rate (MEEN, AERO, CVEN, INEN, BMEN: <i>w</i> ≈ 0.66); volatile ones keep
+less (ELEN, CPEN, CHEN: 0.51; Computer Science: 0.40). The same formula is used for spring and fall cycles, each with its own history.</p>
+
+<table>
+  <tr><th>Spring major</th><th class="n">2023</th><th class="n">2024</th><th class="n">2025</th><th class="n">2026</th><th class="n">weight on 2026</th><th class="n">2027 forecast*</th></tr>
+  <tr><td>Mechanical (MEEN)</td><td class="n">41%</td><td class="n">30%</td><td class="n">29%</td><td class="n">28%</td><td class="n">0.67</td><td class="n">36.8%</td></tr>
+  <tr><td>Aerospace (AERO)</td><td class="n">26%</td><td class="n">32%</td><td class="n">43%</td><td class="n">42%</td><td class="n">0.67</td><td class="n">47.5%</td></tr>
+  <tr><td>Electrical (ELEN)</td><td class="n">91%</td><td class="n">85%</td><td class="n">92%</td><td class="n">42%</td><td class="n">0.51</td><td class="n">50.4%</td></tr>
+  <tr><td>Computer (CPEN)</td><td class="n">55%</td><td class="n">26%</td><td class="n">70%</td><td class="n">92%</td><td class="n">0.51</td><td class="n">78.4%</td></tr>
+  <tr><td>Computer Science</td><td class="n">8%</td><td class="n">61%</td><td class="n">97%</td><td class="n">100%</td><td class="n">0.40</td><td class="n">86.5%</td></tr>
+  <tr><td>Chemical (CHEN)</td><td class="n">91%</td><td class="n">97%</td><td class="n">65%</td><td class="n">65%</td><td class="n">0.51</td><td class="n">62.0%</td></tr>
+</table>
+<p class="note">* After the cohort-growth adjustment below (+1.3% for spring 2027).</p>
+
+<h3>How the method was chosen: replaying past cycles</h3>
+<p>Each candidate method predicted every past cycle from only the cycles before it (spring 2024, 2025 and 2026; fall 2024 and 2025),
+and was scored by log loss per applicant, which is the standard proper score for probability forecasts
+(<a href="https://doi.org/10.1198/016214506000001437">Gneiting &amp; Raftery 2007</a>). Lower is better; a coin flip scores 0.693.</p>
+<table>
+  <tr><th>Method</th><th class="n">Spring</th><th class="n">Fall</th></tr>
+  <tr><td>Previous version: 75/25 blend of the last two cycles, light smoothing</td><td class="n">0.631</td><td class="n">0.574</td></tr>
+  <tr><td>Carry the last cycle forward unchanged</td><td class="n">0.626</td><td class="n">0.582</td></tr>
+  <tr><td>Same pull toward the all-majors rate for every major (w = 0.5)</td><td class="n">0.592</td><td class="n">0.559</td></tr>
+  <tr class="pick"><td>Pull scaled by each major's own swings (used)</td><td class="n">0.595</td><td class="n">0.554</td></tr>
+</table>
+<p>The flat pull scores marginally better in spring but is clearly wrong for steady majors: it lifts MEEN to 44% despite three
+straight years at 28–30%. The swing-scaled pull is essentially as accurate overall, is best in fall, and keeps steady majors near their
+history, so it is used for both. This is a hierarchical shrinkage estimator in the empirical-Bayes sense
+(<a href="http://www.stat.columbia.edu/~gelman/book/">Gelman et al., <i>Bayesian Data Analysis</i>, ch. 5</a>). With only three spring
+transitions, both settings (<i>c</i>, <i>k</i>) are coarse choices from a small grid, not finely tuned values.</p>
+
+<h3>Cohort growth with fixed seats</h3>
+<p>Each major's capacity is assumed fixed at last cycle's size. A larger incoming class (<i>g</i> = relative growth) means more automatic
+entries <i>a</i> taking seats and more holistic applicants competing for the remainder:</p>
+<div class="eq">r_m = max(0, r̂_m · n_m − g · a_m) / (n_m · (1 + g)),   capped at 95%, floor 0.1%</div>
+<p>Defaults use like-for-like Common Data Set counts of first-year students: spring 2027 is +1.3% (12,645 in fall 2026 against 12,484 in fall 2025);
+fall 2026 is 0%. The 95% cap reflects that no rate is certain from one year to the next. The app lets you change <i>g</i>.</p>
+
+<h3>Lower choices</h3>
+<p>Seats left for applicants placed in their 2nd–5th choice are estimated from the last cycle's lower-choice placements <i>L</i>.
+Demand for major <i>m</i> as a lower choice is approximated by its share of 1st-choice demand, times 1.5 because applicants list
+several majors:</p>
+<div class="eq">λ_m = (L_m + k · λ̄) / (D_m + k)
+D_m = U · (e_m / E) · 1.5 · (1 + g)</div>
+<p><i>U</i> is the number of holistic applicants not placed in their 1st choice, <i>e<sub>m</sub></i>/<i>E</i> the major's share of
+eligible 1st choices, λ̄ the all-majors lower-choice rate, and <i>k</i> = 2 in spring, 8 in fall.</p>
+<p>Majors that almost never take lower choices (MEEN placed one such student per spring) get rates under 2%; majors with spare seats
+(Interdisciplinary, Multidisciplinary) approach the 95% cap.</p>
+
+<h2>3. Where you sit in the applicant pool</h2>
+<h3>GPA</h3>
+<p>Holistic-review applicants' GPAs are modelled as a normal distribution with standard deviation 0.57, cut to the range 2.0–3.75
+(up to 4.0 in fall, when 3.75+ students usually cannot use automatic entry). The 0.57 is the best normal fit to the Registrar's
+cumulative GPA report for Engineering freshmen and sophomores (spring 2025 and 2026). The mean is solved so the share of eligible
+applicants at or above 3.75 equals the published automatic-entry share (29.6% in spring 2026), giving a mean of 3.44.
+Your GPA becomes a pool percentile and then a standard score <i>z<sub>gpa</sub></i>.</p>
+<p>Each major sees a <b>major-weighted GPA</b>: 75% your cumulative GPA plus 25% your credit-hour-weighted grade in that major's key
+courses (for example PHYS 206/207, ENGR 216, MATH 151–253 and CHEM for Mechanical; CSCE 120/121/222 for Computing majors).</p>
+
+<h3>Application</h3>
+<p>Without a resume, your application counts as exactly average (<i>z<sub>app</sub></i> = 0), and the 1st-choice range shows the odds
+for a weaker or stronger application (<i>z<sub>app</sub></i> = −1 to +1). With a resume, an AI reviewer scores six dimensions from 0 to 10:</p>
+<table>
+  <tr><th>Dimension</th><th class="n">Weight</th><th>Dimension</th><th class="n">Weight</th></tr>
+  <tr><td>Engineering projects, research, competitions</td><td class="n">25%</td><td>Awards and scholarships</td><td class="n">15%</td></tr>
+  <tr><td>Leadership with outcomes</td><td class="n">20%</td><td>Involvement in the chosen majors</td><td class="n">15%</td></tr>
+  <tr><td>Work, internships, co-ops</td><td class="n">15%</td><td>Technical skills</td><td class="n">10%</td></tr>
+</table>
+<p>The weighted score becomes an overall 0–100, which is blended 70/30 with the reviewer's per-major fit score:</p>
+<div class="eq">s_m = 0.7 · overall + 0.3 · fit_m,    z_app = clamp((s_m − 50) / 20, −2, 2)</div>
+<p class="note">The real application has three essays this tool does not read; the resume score stands in for the whole application.</p>
+
+<h2>4. From scores to placement odds</h2>
+<p>Each applicant has a latent review score, with GPA weighted most, then the application, then everything the model cannot see:</p>
+<div class="eq">S_m = 0.80 · z_gpa + 0.25 · z_app + ε
+ε ~ Normal(0, 1 − 0.80² − 0.25²) = Normal(0, 0.545²)</div>
+<p>Over the pool, <i>S</i> has variance 1. A major's cutoff is not known in advance: it moves between cycles by δ ~ Normal(0, τ<sub>m</sub>²),
+where τ<sub>m</sub> is the size of the forecast's own past misses for that major (next section). The cutoff is set so the pool-average
+placement rate equals the forecast rate <i>r<sub>m</sub></i> exactly:</p>
+<div class="eq">T_m = √(1 + τ_m²) · Φ⁻¹(1 − r_m)
+P(placed | you) = Φ( (0.80 · z_gpa + 0.25 · z_app − T_m) / √(0.545² + τ_m²) )</div>
+<p>A volatile major therefore gives flatter odds. A strong applicant is less sure of getting in and a weak one less sure of being
+rejected, because nobody knows where that cutoff will land.</p>
+
+<h3>Cutoff uncertainty τ<sub>m</sub></h3>
+<p>The forecast in section 2 is replayed over the history. Each miss is <i>e = z(actual rate) − z(forecast)</i>, counted for majors with
+15+ applicants. The pooled size τ̄² is the applicant-weighted mean of <i>e</i>², and each major blends its own misses with it:</p>
+<div class="eq">τ_m² = (2 · τ̄² + Σ e_m²) / (2 + n_m)</div>
+<p>In spring, Computer Science gets the widest band (τ = 1.22), then ELEN and CPEN (≈ 0.78); CVEN, AERO, INEN and BMEN the narrowest (0.45–0.51).</p>
+
+<h3>Your ranked list</h3>
+<p>Review goes down your list: you are placed in the first choice whose cutoff you clear. Your choices are correlated, because a strong
+file is strong everywhere, so half of the ε variance is shared across all your choices and half, plus each major's cutoff movement, is
+drawn independently. The model runs 20,000 simulated review outcomes with a fixed seed. A choice's probability is the share of runs that
+placed you there, using the 1st-choice rate for your 1st choice and the lower-choice rate λ for the rest. The remainder is "not placed in
+a listed choice". Historically those applicants have still received an offer, sometimes in a major they did not list.</p>
+
+<h2>5. What this cannot know</h2>
+<ul>
+  <li>Texas A&amp;M publishes no holistic-review weights or GPA distributions. The 0.80/0.25 weights, the 75/25 key-course blend and the
+  1.5 listing factor are assumptions, chosen to be plausible rather than fitted, because no per-applicant data is public.</li>
+  <li>The forecast rests on four spring and three fall cycles. Seat counts can change by decision of a department, which no history predicts.</li>
+  <li>Essays, the timing of the application, and any department-specific review are not modelled.</li>
+  <li>New programs (for example the Space Engineering BS) have no outcome history; small programs get a "rough estimate" warning.</li>
+  <li>Cohort growth uses university-wide freshman counts, because engineering-only counts are not published.</li>
+</ul>
+
+<h2>Sources</h2>
+<ol class="sources">
+  <li><a href="https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM_Summary_SP26.pdf">ETAM Summary, Spring 2026</a></li>
+  <li><a href="https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM-Summary-CY25-28Jan2026.pdf">ETAM Summary, Calendar Year 2025 (Spring + Fall 2025)</a></li>
+  <li><a href="https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM_Summary_CY24_22Jan25.pdf">ETAM Summary, Calendar Year 2024</a></li>
+  <li><a href="https://engineering.tamu.edu/_files/_documents/_content-documents/ETAM-2023-placement-outcomes-report-31Jan2023.pdf">ETAM placement outcomes, 2023</a></li>
+  <li><a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2030.html">Class of 2030</a> and
+      <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/class-of-2029.html">Class of 2029</a> requirements;
+      <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/application-preview.html">application guidelines</a></li>
+  <li><a href="https://engineering.tamu.edu/admissions-and-aid/incoming-students/national-merit-semifinalists.html">National Merit Semifinalists: direct admission</a></li>
+  <li><a href="https://web-as.tamu.edu/gradereports">Registrar grade reports</a> (cumulative GPA, College of Engineering)</li>
+  <li><a href="https://stories.tamu.edu/news/2026/10/29/texas-am-delivers-an-education-that-pays-dividends-for-a-lifetime/">Fall 2026 freshman class (Texas A&amp;M Today)</a>;
+      Common Data Set <a href="https://www.collegedata.fyi/schools/texas-am/2025-26">2025–26</a> and <a href="https://www.collegedata.fyi/schools/texas-am/2024-25">2024–25</a></li>
+  <li>Gneiting, T. &amp; Raftery, A. (2007). <a href="https://doi.org/10.1198/016214506000001437">Strictly proper scoring rules, prediction, and estimation</a>. <i>JASA</i> 102(477).</li>
+  <li>Gelman, A. et al. (2013). <a href="http://www.stat.columbia.edu/~gelman/book/"><i>Bayesian Data Analysis</i></a>, 3rd ed., ch. 5 (hierarchical models).</li>
+</ol>
+</body>
+</html>

@@ -13,12 +13,14 @@ uv run pytest
 ```
 
 The UI is a 3D coverflow carousel of six slides (Cycle → Record → Classes → Majors → Application →
-Results): scroll sideways, swipe, click a peeking slide, use the dots/arrows, or ← →. The Results
-slide calculates when you land on it and names anything missing. Styling: rika!/kitty's Blossom palette
-pushed to hot pink and violet, kitty's ASCII blossom and sleeping cat (`static/ascii.js`), cram's
-ordered-dither dot bands (`static/dither.js`) and Geist Pixel figures, and custom listbox dropdowns
-over the native selects (`static/pretty-select.js`, with search for long lists). Fonts (Geist Mono,
-Geist Pixel, Hanken Grotesk) are bundled under the SIL OFL (`static/fonts/LICENSE-*.txt`).
+Results): scroll or swipe sideways (one wheel flick = one slide), click a peeking slide, use the
+dots/arrows, or ← →. The Results slide calculates once scrolling settles and names anything missing.
+Classes are three requirement cards (Math / Science / Engineering, 2 each) with one-tap course adds,
+grade buttons and live counters from `/api/eligibility`. Styling: rika!/kitty's Blossom palette in hot
+pink and violet over a parallax sky of ASCII stars and cats (`static/ascii.js`), cram's dot bands
+(`static/dither.js`) and Geist Pixel figures, custom dropdowns (`static/pretty-select.js`). Copy is kept
+short, with links to the official ETAM pages and the methodology PDF. Fonts (Geist Mono, Geist Pixel,
+Hanken Grotesk) are bundled under the SIL OFL (`static/fonts/LICENSE-*.txt`).
 
 ## AI judge
 
@@ -52,35 +54,40 @@ estimate is shown as a range.
    term GPA; automatic entry to the 1st choice at 3.75+ cumulative (or National Merit), full-time
    every long semester, no honor violation, no incomplete, and only in semester 2 (MATH 151+ starters)
    or semester 3 (MATH 150 starters).
-2. **Holistic review** (`model.py`) is calibrated to official ETAM outcome tables. For each major,
-   the 1st-choice rate is holistic 1st-choice placements ÷ non-auto 1st-choice applicants; the
-   lower-choice rate comes from 2nd/3rd+ choice placements against estimated demand. A latent score
+2. **Holistic review** (`model.py`) is calibrated to official ETAM outcome tables (spring 2023–2026,
+   fall 2023–2025). For each major, the 1st-choice rate is holistic 1st-choice placements ÷ non-auto
+   1st-choice applicants. The next cycle's rate is forecast on the probit scale as last cycle's rate
+   pulled toward the all-majors rate, more strongly for majors whose rates have swung
+   (`forecast_first`, `stability_weights`). Replaying past cycles (`replay_log_loss`) chose the
+   settings: log loss 0.595 spring / 0.554 fall against 0.631 / 0.574 for the previous two-cycle blend.
+   The lower-choice rate comes from 2nd/3rd+ choice placements against estimated demand. A latent score
    (GPA weighted most, then application strength, plus noise and year-to-year cutoff movement) is run
-   through the ranked choices by Monte Carlo.
+   through the ranked choices by Monte Carlo. The full math is in `static/methodology.pdf`
+   (source: `static/methodology.html`, printed with headless Chromium).
    Each class carries credit hours (catalog values prefilled in `rules.CREDIT_HOURS`; unknown
    courses count as 3 unless entered). The major-weighted GPA is 75% entered cumulative GPA + 25% the
    hours-weighted grade in that major's key courses, and the app warns when the GPA computed from
    12+ listed hours differs from the entered GPA by more than 0.15.
    "I don't know my classes yet" skips the class list: eligibility assumes the six ETAM courses get
    done and only the guessed GPA is used.
-   Calibration: applicant GPAs are Normal(mean, 0.5) above 2.0 with the mean solved so the share at
-   3.75+ equals the published automatic-entry share (~31% in spring). Cutoffs are scaled so the
-   pool-average 1st-choice probability equals each major's published rate (tested). The AI overall
+   Calibration: applicant GPAs are Normal(mean, 0.57) above 2.0 (sd fitted to the Registrar's
+   Engineering freshman + sophomore GPA report) with the mean solved so the share at 3.75+ equals the
+   published automatic-entry share (29.6% in Spring 2026). Cutoffs are scaled so the
+   pool-average 1st-choice probability equals each major's forecast rate (tested). The AI overall
    score is the weighted mean of six percentile-anchored dimension scores (5/10 = median applicant),
    not the model's own headline number.
-   Cutoff volatility is measured per major from the SP25→SP26 change in each major's placement rate
-   (pooled typical jump ≈ 0.66 score SD, blended with each major's own jump), so majors that swung
-   (ELEN 92%→42%, CPEN 70%→92%) carry wider uncertainty than steady ones (MEEN, AERO, CHEN, CVEN).
+   Cutoff volatility per major is the size of the forecast's own past misses for that major when the
+   history is replayed, blended with the pooled miss size, so majors that swung (Computer Science
+   8%→100% over 2023–2026, ELEN 92%→42%) carry wider uncertainty than steady ones (AERO, CVEN, MEEN).
    "Predict it" (step 1) projects the end-of-semester GPA from GPA and graded hours so far plus either
    expected grades for IP classes or a guessed semester GPA (`rules.project_gpa`, `/api/project-gpa`).
-3. Cycles: `spring-2027` blends Spring 2026 (75%) and Spring 2025 (25%); `fall-2026` uses Fall 2025,
-   smoothed toward spring rates.
-4. **Cohort size:** each cycle has a default `cohort_growth` (Spring 2027: +2%, from TAMU freshman
-   classes of 12,124 / 12,484 / 12,645 in fall 2024–2026; no engineering-specific count is public).
-   Growth scales applicants and automatic entries while each major's seats stay fixed, so auto-entry
-   students absorb seats first; heavily auto-filled majors (MEEN) tighten fastest. The UI lets users
-   override it (−30% to +50%). Official trend: the spring ETAM pool is flat (3,037 → 3,130, 2023–2026)
-   while the automatic-entry share fell from 39% to 30%.
+3. Cycles: `spring-2027` forecasts from Spring 2023–2026; `fall-2026` from Fall 2023–2025.
+4. **Cohort size:** each cycle has a default `cohort_growth` (Spring 2027: +1.3%, 12,645 freshmen in
+   fall 2026 vs 12,484 in fall 2025; Fall 2026: 0%, 12,484 vs 12,498; Common Data Set; no
+   engineering-specific count is public). Growth scales applicants and automatic entries while each
+   major's seats stay fixed, so auto-entry students absorb seats first; heavily auto-filled majors
+   (MEEN) tighten fastest. The UI lets users override it (−30% to +50%). Official trend: the spring
+   ETAM pool is flat (3,037 → 3,130, 2023–2026) while the automatic-entry share fell from 39% to 30%.
 
 Every modelling constant (GPA pool, weights, cutoff movement, rate ceiling, key courses per major)
 lives in `src/etam_predictor/data/etam_outcomes.json` under `model_assumptions`. TAMU does not publish
