@@ -25,6 +25,19 @@ def test_meta_lists_majors_and_cycles():
     assert meta["default_cycle"] in meta["cycles"]
 
 
+def test_meta_exposes_the_rubric_its_sources_and_fairness_safeguards():
+    meta = client.get("/api/meta").json()
+    rubric, sources = meta["rubric"], meta["rubric_sources"]
+    assert [d["key"] for d in rubric] == ["engineering_projects", "leadership", "work_experience",
+                                          "awards_scholarships", "technical_skills", "major_involvement"]
+    for dim in rubric:
+        assert {"key", "label", "weight", "what", "anchors", "sources"} <= set(dim)
+        assert set(dim["anchors"]) == {"3", "5", "7", "9"} and all(dim["anchors"].values())
+        assert dim["sources"] and all(s in sources for s in dim["sources"])
+    assert all({"label", "url", "supports"} <= set(s) for s in sources.values())
+    assert meta["fairness"] and all(isinstance(s, str) and s for s in meta["fairness"])
+
+
 def test_predict_returns_ranked_choice_odds():
     res = client.post("/api/predict", json=body())
     assert res.status_code == 200
@@ -61,6 +74,16 @@ def test_predict_reports_the_cohort_growth_it_used():
     assert res["cohort_growth"] == 0.15
 
 
+def test_levers_endpoint_returns_baseline_and_what_ifs():
+    res = client.post("/api/levers", json=body(choices=["MEEN", "AERO", "ELEN"]))
+    assert res.status_code == 200
+    data = res.json()
+    assert data["baseline"]["first"] < 1
+    kinds = {lv["kind"] for lv in data["levers"]}
+    assert {"gpa", "application", "add_choice"} <= kinds
+    assert client.post("/api/levers", json=body(choices=["MEEN"])).status_code == 422
+
+
 def test_course_hours_are_accepted_and_bounded():
     ok = body(courses=COURSES + [{"code": "HIST 105", "grade": "A", "hours": 3}])
     assert client.post("/api/predict", json=ok).status_code == 200
@@ -92,7 +115,10 @@ class _RecordingBackend:
 
     def complete(self, prompt, images=()):
         self.prompts.append(prompt)
-        return '{"overall": 60, "major_fit": {}}'
+        return ('{"overall": 60, "major_fit": {}, "dimensions": {"leadership": {"score": 7, '
+                '"evidence": ["Captain of the Aggie Robotics drivetrain subteam"], "next_step": "Track results"}}, '
+                '"rewrites": [{"before": "Captain of the Aggie Robotics drivetrain subteam", '
+                '"after": "Led 8 students to finish the drivetrain 2 weeks early", "why": "Adds a result"}]}')
 
 
 def test_judge_accepts_typed_text_without_a_file(monkeypatch):
@@ -102,6 +128,22 @@ def test_judge_accepts_typed_text_without_a_file(monkeypatch):
                                           "text": "Captain of the Aggie Robotics drivetrain subteam"})
     assert res.status_code == 200
     assert "Aggie Robotics drivetrain" in backend.prompts[0]
+    data = res.json()
+    assert data["redactions"] == 0
+    assert data["judgment"]["dimensions"]["leadership"] == {
+        "score": 7, "band": "Top 25%", "next_step": "Track results", "capped": False,
+        "evidence": [{"quote": "Captain of the Aggie Robotics drivetrain subteam", "verified": True}]}
+    assert data["judgment"]["rewrites"][0]["after"].startswith("Led 8 students")
+
+
+def test_judge_redacts_contact_details_before_the_ai_reads_them(monkeypatch):
+    backend = _RecordingBackend()
+    monkeypatch.setattr(app_module, "select_backend", lambda: backend)
+    res = client.post("/api/judge", data={"majors": "MEEN,AERO,INEN",
+                                          "text": "Reach me at aggie@tamu.edu or 979-555-0142.\nRobotics"})
+    assert res.status_code == 200
+    assert res.json()["redactions"] == 2
+    assert "aggie@tamu.edu" not in backend.prompts[0] and "555-0142" not in backend.prompts[0]
 
 
 def test_judge_needs_a_file_or_typed_text(monkeypatch):
@@ -153,3 +195,13 @@ def test_eligibility_endpoint_counts_groups_for_live_counters():
     assert res["math"] == {"done": 1, "pending": 1, "needed": 2, "met": False}
     assert res["science"]["done"] == 0
     assert res["engineering"]["done"] == 0
+
+
+def test_courses_endpoint_serves_compact_catalog_with_cache_header():
+    res = client.get("/api/courses")
+    assert res.status_code == 200
+    assert res.headers["cache-control"] == "public, max-age=86400"
+    data = res.json()
+    assert set(data) == {"retrieved", "source", "courses"}
+    assert ["MATH 151", "Engineering Mathematics I", 4, 4] in data["courses"]
+    assert all(isinstance(c, list) and len(c) == 4 for c in data["courses"])

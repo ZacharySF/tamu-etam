@@ -146,6 +146,23 @@ for a weaker or stronger application (<i>z<sub>app</sub></i> = −1 to +1). With
 </table>
 <p>The weighted score becomes an overall 0–100, which is blended 70/30 with the reviewer's per-major fit score:</p>
 <div class="eq">s_m = 0.7 · overall + 0.3 · fit_m,    z_app = clamp((s_m − 50) / 20, −2, 2)</div>
+<p>Safeguards, enforced in code rather than left to the AI:</p>
+<ul>
+  <li><b>Blind review.</b> Emails, phone numbers, links and the name line are removed before the AI reads the text, and it is told to
+  ignore names, gender, ethnicity, hometown and school prestige. Name-based bias in AI resume screening is documented
+  (<a href="https://arxiv.org/abs/2407.20371">Wilson &amp; Caliskan 2024</a>;
+  <a href="https://github.com/BloombergGraphics/2024-openai-gpt-hiring-racial-discrimination">Bloomberg 2024</a>).</li>
+  <li><b>Evidence or nothing.</b> Every criterion must quote the applicant's own words. Quotes are checked against the submitted text;
+  a score above 4 with no matching quote is held at 4.</li>
+  <li><b>Length is not merit.</b> AI judges favour longer answers (<a href="https://arxiv.org/abs/2306.05685">Zheng et al. 2023</a>),
+  so the reviewer is told to reward specific actions and results only.</li>
+  <li><b>Fixed scale.</b> Each criterion has written descriptions for levels 3, 5, 7 and 9, drawn from the
+  <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/essays.html">ETAM essay guidance</a>,
+  <a href="https://www.naceweb.org/career-readiness/competencies/career-readiness-defined/">NACE career-readiness competencies</a>,
+  <a href="https://www.abet.org/accreditation/accreditation-criteria/criteria-for-accrediting-engineering-programs-2025-2026/">ABET outcomes</a>
+  and the <a href="https://careercenter.tamu.edu/wp-content/uploads/2026/03/Resume_Brochure.pdf">Texas A&amp;M Career Center resume guide</a>.
+  Band labels (Top 25%, Typical…) are set by the app from the score.</li>
+</ul>
 <p class="note">The real application has three essays this tool does not read; the resume score stands in for the whole application.</p>
 
 <h2>4. From scores to placement odds</h2>

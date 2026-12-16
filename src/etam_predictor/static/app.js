@@ -1,6 +1,9 @@
 import { DotField } from "./dither.js";
 import { prettySelect } from "./pretty-select.js";
 import { KITTY_BLOSSOM, countUp, sky, sleepingCat, spinner } from "./ascii.js";
+import { courseSearch } from "./course-search.js";
+import { STARTERS, renderJudgment as paintJudgment, renderRubric, renderSpecifics } from "./judge-view.js";
+import { openReport, semesterGpa } from "./report.js";
 
 const $ = (id) => document.getElementById(id);
 const STEPS = ["Cycle", "Record", "Classes", "Majors", "Application", "Results"];
@@ -13,7 +16,9 @@ const GROUPS = [
   { id: "other", name: "Other classes", courses: [], note: "Optional; only checks your GPA." },
 ];
 const GRADES = ["A", "B", "C", "D", "F", "IP"];
-const STARTER = [["ENGR 102", "A"], ["CHEM 107", "B"], ["CHEM 117", "A"], ["MATH 151", "B"], ["ENGR 216", "IP"], ["PHYS 206", "IP"], ["MATH 152", "IP"]];
+const FINAL_GRADES = ["A", "B", "C", "D", "F"];
+// [code, grade, semester]; semester 0 means "the semester you apply in".
+const STARTER = [["ENGR 102", "A", 1], ["CHEM 107", "B", 1], ["CHEM 117", "A", 1], ["MATH 151", "B", 1], ["ENGR 216", "IP", 0], ["PHYS 206", "IP", 0], ["MATH 152", "IP", 0]];
 const DEFAULT_CHOICES = ["MEEN", "AERO", "INEN", "", ""];
 const LEADS = ["#ff7ac0", "#a78bfa", "#ffc6a8", "#c6b5d5", "#e45fd0"];
 const MAX_ATTACHMENTS = 4;
@@ -33,7 +38,13 @@ let step = 0;
 let visited = 0;
 let dirty = true;
 let attachments = [];
-let classes = []; // {code, grade, expected, hours}
+let classes = []; // {code, title, grade, expected, hours, term}; grade null = completed but not entered yet
+let catalog = null; // [[code, title, hours_min, hours_max], ...]
+let catalogByCode = new Map();
+let targetTerm = 0; // semester new courses go to; 0 = current
+let lastResult = null;
+let lastLevers = null;
+let judgeExtra = { redactions: 0, backend: "" };
 let skyView = null;
 const bands = [];
 
@@ -118,32 +129,80 @@ function renderPager() {
   setStatus("nav-status", "");
 }
 
-/* ── Classes: three requirement cards with live counters ─────────────── */
+/* ── Classes: one grade sheet per semester, ETAM requirement counters on top ── */
 
-function addClass(code, grade = "A") {
-  code = code.trim().toUpperCase().replace(/^([A-Z]{4})\s*-?\s*(\d{3})$/, "$1 $2");
+const currentTerm = () => parseInt($("semester").value, 10);
+const termName = (t) => (t === currentTerm() ? `Semester ${t} · now` : `Semester ${t}`);
+const normCode = (code) => code.trim().toUpperCase().replace(/^([A-Z]{4})\s*-?\s*(\d{3})$/, "$1 $2");
+
+function catalogHours(code) {
+  const c = catalogByCode.get(code);
+  if (meta.credit_hours[code]) return { hours: meta.credit_hours[code], variable: false };
+  if (!c) return { hours: null, variable: true };
+  return { hours: c[2] || c[3] || null, variable: c[2] !== c[3] };
+}
+
+function addClass(code, grade = null, term = targetTerm || currentTerm()) {
+  code = normCode(code);
   if (!/^[A-Z]{4} \d{3}$/.test(code) || classes.some((c) => c.code === code)) return false;
-  classes.push({ code, grade, expected: "", hours: meta.credit_hours[code] ?? null });
+  const now = term === currentTerm();
+  classes.push({ code, title: catalogByCode.get(code)?.[1] ?? "", grade: grade ?? (now ? "IP" : null), expected: "", hours: catalogHours(code).hours, term });
   return true;
 }
 
+// Keep every class inside semesters 1..current; a class left "in progress" in a finished semester needs its grade.
+function normalizeTerms() {
+  const n = currentTerm();
+  for (const c of classes) {
+    if (c.term > n) c.term = n;
+    if (c.term < n && c.grade === "IP") { c.grade = null; c.expected = ""; }
+  }
+  if (targetTerm > n) targetTerm = 0;
+}
+
+function gradeRow(c) {
+  const now = c.term === currentTerm();
+  const group = groupOf(c.code);
+  const { variable } = catalogHours(c.code);
+  const hours = variable
+    ? `<input class="hrs" type="number" min="0.5" max="6" step="0.5" value="${c.hours ?? ""}" data-hours="${c.code}" aria-label="${c.code} credit hours" placeholder="h">`
+    : `<span class="hrs-txt">${c.hours ?? "?"} h</span>`;
+  return `
+    <div class="class-row${c.grade ? "" : " needs-grade"}" data-code="${c.code}">
+      <div class="class-top">
+        <span class="class-code">${c.code}</span>
+        ${group === "other" ? "" : `<span class="gtag" data-group="${group}">${GROUPS.find((g) => g.id === group).name}</span>`}
+        <span class="spacer"></span>
+        ${hours}
+        <button type="button" class="remove" data-remove="${c.code}" aria-label="Remove ${c.code}">×</button>
+      </div>
+      ${c.title ? `<div class="class-title" title="${esc(c.title)}">${esc(c.title)}</div>` : ""}
+      <div class="seg" role="group" aria-label="${c.code} grade">${(now ? GRADES : FINAL_GRADES).map((x) => `<button type="button" data-grade="${x}" aria-pressed="${c.grade === x}">${x === "IP" ? "In progress" : x}</button>`).join("")}</div>
+      ${c.grade === "IP" ? `<div class="seg expect" role="group" aria-label="${c.code} expected grade">${FINAL_GRADES.slice(0, 3).map((x) => `<button type="button" data-expect="${x}" aria-pressed="${c.expected === x}">${x}</button>`).join("")}</div>` : ""}
+    </div>`;
+}
+
 function renderClasses() {
-  $("course-entry").innerHTML = GROUPS.map((g) => {
-    const mine = classes.filter((c) => groupOf(c.code) === g.id);
-    const rows = mine.map((c) => `
-      <div class="class-row" data-code="${c.code}">
-        <div class="class-top"><span class="class-code">${c.code}</span>${g.id === "other" && c.hours ? `<span class="meta">${c.hours} h</span>` : ""}
-          <button type="button" class="remove" data-remove="${c.code}" aria-label="Remove ${c.code}">×</button></div>
-        <div class="seg" role="group" aria-label="${c.code} grade">${GRADES.map((x) => `<button type="button" data-grade="${x}" aria-pressed="${c.grade === x}">${x === "IP" ? "In progress" : x}</button>`).join("")}</div>
-        ${c.grade === "IP" ? `<div class="seg expect" role="group" aria-label="${c.code} expected grade">${["A", "B", "C"].map((x) => `<button type="button" data-expect="${x}" aria-pressed="${c.expected === x}">${x}</button>`).join("")}</div>` : ""}
-      </div>`).join("");
-    const adds = g.courses.filter((code) => !classes.some((c) => c.code === code)).map((code) => `<button type="button" data-add="${code}">+ ${code}</button>`).join("");
-    const extra = g.id === "other"
-      ? `<form class="other-add" data-other><input name="code" placeholder="HIST 105" aria-label="Course" maxlength="9"><input class="hrs" name="hours" type="number" min="0.5" max="6" step="0.5" placeholder="hrs" aria-label="Credit hours"><button class="btn ghost" type="submit">Add</button></form>`
-      : "";
-    return `<section class="panel req" data-group="${g.id}">
-      <header><h2>${g.name}</h2>${g.id === "other" ? "" : `<span class="count" id="count-${g.id}">0 / 2</span>`}</header>
-      ${rows}${adds ? `<div class="adds">${adds}</div>` : ""}${extra}${g.note ? `<p class="note">${g.note}</p>` : ""}
+  normalizeTerms();
+  const n = currentTerm();
+  $("req-bar").innerHTML = GROUPS.filter((g) => g.id !== "other").map((g) =>
+    `<span class="req-pill"><b>${g.name}</b><span class="count" id="count-${g.id}">0/2</span></span>`).join("");
+  $("quick-adds").innerHTML = GROUPS.flatMap((g) => g.courses).filter((code) => !classes.some((c) => c.code === code))
+    .map((code) => `<button type="button" data-add="${code}">+ ${code}</button>`).join("");
+  $("term-target").innerHTML = `<span class="lbl">to</span>` + Array.from({ length: n }, (_, i) => i + 1).map((t) =>
+    `<button type="button" data-target="${t}" aria-pressed="${(targetTerm || n) === t}">${t === n ? `Sem ${t} · now` : `Sem ${t}`}</button>`).join("");
+  $("terms").innerHTML = Array.from({ length: n }, (_, i) => i + 1).map((t) => {
+    const rows = classes.filter((c) => c.term === t);
+    const { gpa, hours } = semesterGpa(rows);
+    const now = t === n;
+    const ip = rows.filter((c) => c.grade === "IP").length;
+    const missing = rows.filter((c) => !c.grade).length;
+    const stat = now
+      ? (ip ? `${ip} in progress` : "") + (gpa !== null ? `${ip ? " · " : ""}${hours} h graded · ${gpa.toFixed(2)}` : "")
+      : missing ? `${missing} need a grade` : gpa !== null ? `${hours} h · GPA ${gpa.toFixed(2)}` : "";
+    return `<section class="panel term${now ? " now" : ""}" data-term="${t}" style="--i:${t}">
+      <header><h2>${termName(t)}</h2><span class="term-stat${missing ? " warn" : ""}">${stat}</span></header>
+      ${rows.map(gradeRow).join("") || `<p class="note">No classes yet. Search above${now ? "" : `, with “Sem ${t}” picked`}.</p>`}
     </section>`;
   }).join("");
   refreshCounts();
@@ -175,6 +234,7 @@ function onClassesClick(ev) {
   const row = t.closest(".class-row");
   const c = row && classes.find((x) => x.code === row.dataset.code);
   if (t.dataset.add) addClass(t.dataset.add);
+  else if (t.dataset.target) targetTerm = Number(t.dataset.target) === currentTerm() ? 0 : Number(t.dataset.target);
   else if (t.dataset.remove) classes = classes.filter((x) => x.code !== t.dataset.remove);
   else if (t.dataset.grade && c) { c.grade = t.dataset.grade; if (c.grade !== "IP") c.expected = ""; }
   else if (t.dataset.expect && c) c.expected = c.expected === t.dataset.expect ? "" : t.dataset.expect;
@@ -184,7 +244,36 @@ function onClassesClick(ev) {
 }
 
 function listedCourses() {
-  return classes.map((c) => ({ code: c.code, grade: c.grade, at_tamu: true, hours: c.hours, expected: c.expected }));
+  return classes.filter((c) => c.grade).map((c) => ({ code: c.code, grade: c.grade, at_tamu: true, hours: c.hours, expected: c.expected }));
+}
+
+// Completed semesters give the GPA so far; this semester's grades (final or expected) project the end of it.
+async function gpaFromClasses() {
+  const n = currentTerm();
+  const done = semesterGpa(classes.filter((c) => c.term < n));
+  const now = classes.filter((c) => c.term === n);
+  const missing = classes.filter((c) => c.term < n && !c.grade);
+  if (missing.length) { setStatus("classes-gpa-status", `Enter grades for ${missing.map((c) => c.code).join(", ")} first.`, true); return; }
+  const unexpected = now.filter((c) => c.grade === "IP" && !c.expected);
+  if (!now.length || unexpected.length) {
+    if (done.gpa === null) { setStatus("classes-gpa-status", "Add graded classes or expected grades first.", true); return; }
+    $("cum_gpa").value = done.gpa.toFixed(2);
+    dirty = true;
+    setStatus("classes-gpa-status", `${done.gpa.toFixed(2)} over ${done.hours} h so far.${unexpected.length ? ` Pick expected grades for ${unexpected.map((c) => c.code).join(", ")} to project this semester.` : ""}`);
+    return;
+  }
+  try {
+    const r = await post("/api/project-gpa", {
+      current_gpa: done.gpa, current_hours: done.hours,
+      planned: now.map((c) => ({ code: c.code, expected: c.grade === "IP" ? c.expected : c.grade, hours: c.hours })),
+    });
+    $("cum_gpa").value = r.cum_gpa.toFixed(2);
+    $("term_gpa").value = r.term_gpa.toFixed(2);
+    dirty = true;
+    setStatus("classes-gpa-status", `Cumulative ${r.cum_gpa.toFixed(2)}, this semester ${r.term_gpa.toFixed(2)}. Saved to your record.`);
+  } catch (err) {
+    setStatus("classes-gpa-status", err.message, true);
+  }
 }
 
 /* ── GPA prediction ────────────────────────────────────────────────────── */
@@ -233,6 +322,8 @@ function problems() {
     const v = num(id);
     if (v === null || v < 0 || v > 4) return [1, "Enter your GPA (0–4)."];
   }
+  const ungraded = $("courses_unknown").checked ? [] : classes.filter((x) => !x.grade);
+  if (ungraded.length) return [2, `Pick a grade for ${ungraded.map((x) => x.code).join(", ")}.`];
   const c = selectedChoices();
   if (c.length < 3) return [3, "Pick at least 3 majors."];
   if (new Set(c).size !== c.length) return [3, "Each major only once."];
@@ -276,13 +367,58 @@ async function runPredict() {
   if (problem) { waiting(problem[1], problem[0]); return false; }
   waiting("Calculating…");
   try {
-    renderResults(await post("/api/predict", collect()));
+    const body = collect();
+    lastResult = await post("/api/predict", body);
+    lastLevers = null;
+    renderResults(lastResult);
     dirty = false;
+    loadLevers(body);
     return true;
   } catch (err) {
     waiting(err.message);
     return false;
   }
+}
+
+async function loadLevers(body) {
+  const el = $("levers");
+  if (!el) return;
+  try {
+    const lv = await post("/api/levers", body);
+    if (lastResult === null || $("levers") !== el) return;
+    lastLevers = lv;
+    renderLevers(el, lv, lastResult);
+  } catch (err) {
+    el.querySelector(".note").textContent = `Couldn't work out what-ifs: ${err.message}`;
+  }
+}
+
+function renderLevers(el, lv, r) {
+  if (!lv.levers.length) { el.hidden = true; return; }
+  const top = r.choices[0].code;
+  const rows = lv.levers.map((x, i) => {
+    const listed = x.kind === "add_choice";
+    const [from, to] = listed ? [lv.baseline.listed, x.listed] : [lv.baseline.first, x.first];
+    const gain = Math.round((to - from) * 100);
+    return `<li style="--i:${i}">
+      <span class="lv-label">${esc(x.label)}</span>
+      <span class="lv-bar" aria-hidden="true"><i style="width:${(from * 100).toFixed(1)}%"></i><b style="left:${(from * 100).toFixed(1)}%;width:${Math.max(0, (to - from) * 100).toFixed(1)}%"></b></span>
+      <span class="lv-num">${pct(to)} <small>${gain > 0 ? `+${gain}` : gain} pts · ${listed ? "any listed major" : top}</small></span>
+    </li>`;
+  }).join("");
+  el.innerHTML = `<h2>What would raise your odds</h2><ul class="lever-list">${rows}</ul>
+    <p class="note">Each line re-runs the model with one change. Now: ${top} ${pct(lv.baseline.first)}, any listed major ${pct(lv.baseline.listed)}.</p>`;
+}
+
+function exportPlan() {
+  if (!lastResult) return;
+  const n = currentTerm();
+  openReport({
+    result: lastResult, levers: lastLevers, judgment, rubric: meta.rubric || [],
+    inputs: collect(), classes: $("courses_unknown").checked ? [] : classes, current: n,
+    cycleLabel: meta.cycles[$("cycle").value].label, date: new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }),
+    methodUrl: new URL(SOURCES.method, location.href).href,
+  });
 }
 
 const volatility = (v) => (v >= 0.75 ? "jumpy cutoff" : v <= 0.6 ? "steady cutoff" : "moving cutoff");
@@ -353,6 +489,8 @@ function renderResults(r) {
       <div>${rings(r.choices)}<ul class="legend">${legend}</ul></div>
     </div>
     <div class="tiles">${tiles}${unresolved}</div>
+    <div class="panel levers" id="levers"><h2>What would raise your odds</h2><p class="note">Working it out…</p></div>
+    <div class="panel export"><div><h2>Export your plan</h2><p class="note">Your odds, what to change in order, your classes by semester and your resume feedback. Save it as a PDF or Markdown.</p></div><button type="button" class="btn" id="export-btn">Export plan</button></div>
     ${r.warnings.length ? `<div class="panel">${listItems(r.warnings, "warn")}</div>` : ""}
     <div class="cols">
       <div class="panel"><h2>Eligibility</h2><ul class="checklist">${groups}</ul>${listItems(e.issues)}</div>
@@ -361,6 +499,7 @@ function renderResults(r) {
     <p class="basis">From ${link(SOURCES.results, "official ETAM results")} and ${link(rulesUrl(), "rules")}, pool ${r.cohort_growth >= 0 ? "+" : ""}${Math.round(r.cohort_growth * 100)}%. ${link(SOURCES.method, "How the math works (PDF)")}. Unofficial; cutoffs change every year.</p>`;
 
   $("results").querySelectorAll("[data-count]").forEach((el) => countUp(el));
+  $("export-btn").onclick = exportPlan;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     $("results").querySelectorAll(".rings .arc").forEach((a) => a.setAttribute("stroke-dasharray", `${a.dataset.len} 100`));
   }));
@@ -368,20 +507,9 @@ function renderResults(r) {
 
 /* ── AI judge ──────────────────────────────────────────────────────────── */
 
-function renderJudgment(j, backend) {
-  const dims = Object.entries(j.dimensions).map(([k, v], i) => `
-    <div><strong>${esc(k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()))}</strong> <span class="meta">${v.score}/10</span>
-      <div class="meter" style="--i:${i}"><span style="width:${v.score * 10}%"></span></div>
-      <small>${esc(v.evidence)}</small></div>`).join("");
-  const el = $("judgment");
-  el.hidden = false;
-  el.innerHTML = `
-    <div class="judge-top"><span class="score"><span data-count>${j.overall}</span><small> /100 · 50 is typical</small></span></div>
-    <p>${esc(j.summary)}</p>
-    <div class="dims">${dims}</div>
-    ${j.suggestions.length ? `<h3>Improve</h3>${listItems(j.suggestions)}` : ""}`;
-  el.dataset.backend = backend;
-  el.querySelectorAll("[data-count]").forEach((n) => countUp(n));
+function renderJudgment(j) {
+  paintJudgment($("judgment"), j, { rubric: meta.rubric || [], ...judgeExtra });
+  $("judgment").querySelectorAll("[data-count]").forEach((n) => countUp(n));
 }
 
 let loadingBand = null;
@@ -442,8 +570,9 @@ async function runJudge() {
   try {
     const res = await api("/api/judge", { method: "POST", body: form });
     judgment = res.judgment;
+    judgeExtra = { redactions: res.redactions ?? 0, backend: res.backend };
     dirty = true;
-    renderJudgment(judgment, res.backend);
+    renderJudgment(judgment);
     const chars = Object.values(res.characters_read).reduce((a, b) => a + b, 0);
     setStatus("judge-status", chars < 300 && !res.images_read.length ? "Add more detail for a fairer score." : "Added to your odds.");
     hide();
@@ -476,23 +605,50 @@ async function init() {
   cycleNote();
   ["cycle", "semester", "start_math", "campus"].forEach((id) => prettySelect($(id), { search: false }));
 
-  STARTER.forEach(([c, g]) => addClass(c, g));
+  STARTER.forEach(([c, g, t]) => addClass(c, g, t || currentTerm()));
   renderClasses();
   $("course-entry").addEventListener("click", onClassesClick);
-  $("course-entry").addEventListener("submit", (ev) => {
-    ev.preventDefault();
-    const f = ev.target;
-    const code = f.code.value;
-    if (addClass(code)) {
-      const added = classes[classes.length - 1];
-      if (f.hours.value) added.hours = parseFloat(f.hours.value);
-      dirty = true;
-      renderClasses();
-      document.querySelector("[data-other] input")?.focus();
-    } else f.code.select();
+  $("course-entry").addEventListener("change", (ev) => {
+    const code = ev.target.dataset?.hours;
+    if (!code) return;
+    const c = classes.find((x) => x.code === code);
+    const h = parseFloat(ev.target.value);
+    if (c) { c.hours = h >= 0.5 && h <= 6 ? h : null; renderClasses(); }
   });
+  $("semester").addEventListener("change", renderClasses);
+  $("gpa-from-classes").onclick = gpaFromClasses;
+  const search = courseSearch($("course-search"), {
+    getCourses: () => catalog,
+    isTaken: (code) => classes.some((c) => c.code === code),
+    onPick: ([code]) => { addClass(code); dirty = true; renderClasses(); },
+  });
+  api("/api/courses").then((res) => {
+    catalog = res.courses;
+    catalogByCode = new Map(catalog.map((c) => [c[0], c]));
+    for (const c of classes) c.title ||= catalogByCode.get(c.code)?.[1] ?? "";
+    $("cs-count").textContent = `${catalog.length.toLocaleString()} undergraduate courses, ${res.source.includes("catalog.tamu.edu") ? "TAMU catalog" : "catalog"}`;
+    renderClasses();
+    search.refresh();
+  }).catch(() => { $("cs-count").textContent = "Catalog unavailable; quick adds still work."; });
   $("courses_unknown").onchange = () => { $("course-entry").hidden = $("courses_unknown").checked; };
   $("project-btn").onclick = projectGpa;
+
+  $("starters").innerHTML = STARTERS.map(([label]) => `<button type="button" data-starter="${label}">+ ${label}</button>`).join("");
+  $("starters").onclick = (ev) => {
+    const b = ev.target.closest("[data-starter]");
+    if (!b) return;
+    const ta = $("typed");
+    const line = STARTERS.find(([l]) => l === b.dataset.starter)[1];
+    ta.value = ta.value.replace(/\s*$/, "") + (ta.value.trim() ? "\n" : "") + line;
+    ta.focus();
+    const start = ta.value.lastIndexOf(":") + 2;
+    ta.setSelectionRange(start, ta.value.length);
+    renderSpecifics($("specifics"), ta.value);
+  };
+  $("typed").addEventListener("input", () => renderSpecifics($("specifics"), $("typed").value));
+  renderSpecifics($("specifics"), "");
+  renderRubric($("rubric"), meta);
+  $("rubric").hidden = !(meta.rubric || []).length;
 
   buildChoices();
   $("choices").addEventListener("change", () => {

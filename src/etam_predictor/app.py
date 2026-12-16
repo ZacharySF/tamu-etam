@@ -2,12 +2,14 @@ from dataclasses import asdict
 from importlib.resources import files
 from typing import Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .judge import Judgment, JudgeBackendError, JudgeError, extract_text, image_mime, judge_documents, select_backend
-from .model import Applicant, Prediction, load_data, predict
+from .catalog import courses_payload
+from .judge import (FAIRNESS, RUBRIC, RUBRIC_SOURCES, Judgment, JudgeBackendError, JudgeError, extract_text,
+                    image_mime, judge_documents, select_backend)
+from .model import Applicant, Prediction, levers, load_data, predict
 from .rules import CREDIT_HOURS, MIN_GPA, Course, check_eligibility, planned_term_gpa, project_gpa
 
 MAX_FILES = 4
@@ -70,27 +72,51 @@ def meta() -> dict:
         "retrieved": data["retrieved"],
         "judge_available": select_backend() is not None,
         "credit_hours": CREDIT_HOURS,
+        "rubric": RUBRIC,
+        "rubric_sources": RUBRIC_SOURCES,
+        "fairness": FAIRNESS,
     }
 
 
-@app.post("/api/predict")
-def predict_endpoint(body: PredictIn) -> dict:
+@app.get("/api/courses")
+def courses() -> Response:
+    return Response(courses_payload(), media_type="application/json",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+def _applicant(body: PredictIn) -> tuple[Applicant, str]:
     data = load_data()
     cycle = body.cycle or data["default_cycle"]
     if cycle not in data["cycles"]:
         raise HTTPException(422, f"Unknown cycle {cycle!r}")
+    courses = [Course(c.code, c.grade, c.at_tamu, c.hours) for c in body.courses]
+    judgment = Judgment(body.judgment.overall, body.judgment.major_fit) if body.judgment else None
+    return Applicant(
+        cum_gpa=body.cum_gpa, term_gpa=body.term_gpa, courses=courses, choices=body.choices,
+        semester=body.semester, start_math=body.start_math, national_merit=body.national_merit,
+        full_time=body.full_time, honor_violation=body.honor_violation, incomplete=body.incomplete,
+        campus=body.campus, judgment=judgment, courses_unknown=body.courses_unknown,
+    ), cycle
+
+
+@app.post("/api/predict")
+def predict_endpoint(body: PredictIn) -> dict:
     try:
-        courses = [Course(c.code, c.grade, c.at_tamu, c.hours) for c in body.courses]
-        judgment = Judgment(body.judgment.overall, body.judgment.major_fit) if body.judgment else None
-        applicant = Applicant(
-            cum_gpa=body.cum_gpa, term_gpa=body.term_gpa, courses=courses, choices=body.choices,
-            semester=body.semester, start_math=body.start_math, national_merit=body.national_merit,
-            full_time=body.full_time, honor_violation=body.honor_violation, incomplete=body.incomplete,
-            campus=body.campus, judgment=judgment, courses_unknown=body.courses_unknown,
-        )
+        applicant, cycle = _applicant(body)
         return _serialize(predict(applicant, cycle, body.cohort_growth))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/levers")
+def levers_endpoint(body: PredictIn) -> dict:
+    """What-if changes (GPA, application, an extra choice) and their effect on the odds."""
+    try:
+        applicant, cycle = _applicant(body)
+        base, found = levers(applicant, cycle, body.cohort_growth)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"baseline": asdict(base), "levers": [asdict(lv) for lv in found]}
 
 
 class PlannedIn(BaseModel):
@@ -176,15 +202,15 @@ def judge_endpoint(files_in: list[UploadFile] = File(default=[], alias="files"),
                 documents.append((name, extract_text(name, content)))
         if text.strip():
             documents.append(("typed-by-student.txt", text.strip()))
-        judgment = judge_documents(documents, {c: f"{known[c]['name']} ({known[c]['campus']})" for c in codes},
-                                   backend, images)
+        judgment, redactions = judge_documents(
+            documents, {c: f"{known[c]['name']} ({known[c]['campus']})" for c in codes}, backend, images)
     except JudgeBackendError as exc:
         raise HTTPException(502, str(exc)) from exc
     except JudgeError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"judgment": asdict(judgment), "backend": backend.name,
             "characters_read": {name: len(body) for name, body in documents},
-            "images_read": [name for name, _, _ in images]}
+            "images_read": [name for name, _, _ in images], "redactions": redactions}
 
 
 app.mount("/", StaticFiles(directory=str(files("etam_predictor").joinpath("static")), html=True), name="static")

@@ -113,7 +113,25 @@
       <input type="checkbox" id="courses_unknown" role="switch">
       <span><strong>Don't know them yet</strong><small>Use my GPA only.</small></span>
     </label>
-    <div id="course-entry" class="req-grid"></div>
+    <div id="course-entry">
+      <div class="panel class-tools">
+        <div class="req-bar" id="req-bar" aria-label="ETAM requirements"></div>
+        <div class="course-search" id="course-search">
+          <label class="field" for="cs-input">Add any TAMU course <small id="cs-count">All undergraduate courses in the catalog</small></label>
+          <div class="cs-box">
+            <input id="cs-input" type="text" role="combobox" aria-expanded="false" aria-controls="cs-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Code or title: PHYS 2, calculus, organic chem">
+            <ul id="cs-list" role="listbox" aria-label="Matching courses" hidden></ul>
+          </div>
+          <div class="cs-foot"><span class="target" id="term-target" role="group" aria-label="Add to semester"></span><span class="cs-status status" role="status"></span></div>
+        </div>
+        <div class="adds" id="quick-adds" aria-label="ETAM courses you haven't listed"></div>
+      </div>
+      <div class="terms" id="terms"></div>
+      <div class="row-actions">
+        <button type="button" class="btn" id="gpa-from-classes">Use these grades for my GPA</button>
+        <span class="status" id="classes-gpa-status" role="status"></span>
+      </div>
+    </div>
   </section>
 
   <section class="step slide" data-step="3" aria-roledescription="slide" aria-label="Step 4 of 6: Majors">
@@ -128,12 +146,13 @@
     <span class="slide-num" aria-hidden="true">05</span>
     <div class="slide-band" aria-hidden="true"><canvas></canvas></div>
     <h1>Your application</h1>
-    <p class="lede">Optional. AI scores your projects, leadership, work and awards. It never writes <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/essays.html" target="_blank" rel="noopener">essays</a>.</p>
+    <p class="lede">Optional. Scored against a published rubric, with every score tied to a quote from your own text. Names and contact details are hidden first. It never writes <a href="https://engineering.tamu.edu/academics/undergraduate/entry-to-a-major/essays.html" target="_blank" rel="noopener">essays</a>.</p>
     <div class="panel">
-      <label class="field">Achievements
-        <textarea id="typed" rows="6" maxlength="20000" placeholder="Robotics drivetrain lead: 6-motor gearbox in SolidWorks&#10;H-E-B shift lead&#10;UIL Science state qualifier"></textarea>
-      </label>
-      <div class="or"><span>or</span></div>
+      <label class="field" for="typed">Notes <small>One achievement per line. Specific beats long: what you did, with what, and a number.</small></label>
+      <div class="quick starters" id="starters" aria-label="Add a line"></div>
+      <textarea id="typed" rows="7" maxlength="20000" placeholder="Robotics drivetrain lead: designed a 6-motor gearbox in SolidWorks, 3rd of 42 teams at regionals&#10;H-E-B shift lead: trained 6 new hires, 20 h/week&#10;UIL Science state qualifier (2024)"></textarea>
+      <ul class="specifics" id="specifics" aria-label="Specifics in your notes" aria-live="polite"></ul>
+      <div class="or"><span>and / or</span></div>
       <label class="drop" for="files" id="drop">
         <input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.gif,image/*">
         <span class="drop-title">Paste, drop or choose a resume</span>
@@ -145,6 +164,7 @@
         <span class="status" id="judge-status" role="status"></span>
       </div>
     </div>
+    <details class="panel rubric" id="rubric"></details>
     <div id="judgment" class="panel" hidden></div>
   </section>
 

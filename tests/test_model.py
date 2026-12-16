@@ -213,3 +213,57 @@ def test_majors_whose_rates_swung_get_wider_cutoff_uncertainty():
     vol = cutoff_volatility("spring-2027")
     for steady in ("AERO", "MEEN", "CVEN"):
         assert vol["CPSC-CS"] > vol[steady] + 0.3, steady
+
+
+def _lever(levers, kind):
+    return next(lv for lv in levers if lv.kind == kind)
+
+
+def test_raising_gpa_raises_first_choice_odds():
+    from etam_predictor.model import levers
+    base, found = levers(applicant(), "spring-2027")
+    gpa = [lv for lv in found if lv.kind == "gpa"]
+    assert gpa and all(lv.first > base.first for lv in gpa)
+    assert gpa == sorted(gpa, key=lambda lv: lv.first)  # bigger raise, bigger effect
+
+
+def test_reaching_automatic_entry_gpa_guarantees_first_choice():
+    from etam_predictor.model import levers
+    _, found = levers(applicant(cum_gpa=3.6, term_gpa=3.6), "spring-2027")
+    assert _lever(found, "auto_entry").first == 1.0
+
+
+def test_no_automatic_entry_lever_when_semester_rules_forbid_it():
+    from etam_predictor.model import levers
+    _, found = levers(applicant(cum_gpa=3.6, term_gpa=3.6, semester=3), "spring-2027")  # MATH 151 starter, sem 3
+    assert not [lv for lv in found if lv.kind == "auto_entry"]
+
+
+def test_stronger_application_raises_odds_when_unscored():
+    from etam_predictor.model import levers
+    base, found = levers(applicant(), "spring-2027")
+    assert _lever(found, "application").first > base.first
+
+
+def test_adding_a_major_with_spare_seats_raises_odds_of_any_listed_offer():
+    from etam_predictor.model import levers
+    a = applicant(choices=["MEEN", "AERO", "ELEN"])
+    base, found = levers(a, "spring-2027")
+    add = _lever(found, "add_choice")
+    assert add.listed > base.listed
+    code = add.label.split()[1]
+    assert code not in a.choices and load_data()["majors"][code]["campus"] == a.campus
+
+
+def test_no_extra_choice_suggested_when_it_would_not_help():
+    # MEEN/AERO/INEN already gives an offer in some listed major almost surely (INEN takes lower choices).
+    from etam_predictor.model import levers
+    base, found = levers(applicant(), "spring-2027")
+    assert base.listed > 0.99
+    assert not [lv for lv in found if lv.kind == "add_choice"]
+
+
+def test_no_levers_once_first_choice_is_certain():
+    from etam_predictor.model import levers
+    base, found = levers(applicant(cum_gpa=3.9, term_gpa=3.9), "spring-2027")
+    assert base.first == 1.0 and found == []

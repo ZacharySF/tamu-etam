@@ -15,8 +15,15 @@ uv run pytest
 The UI is a 3D coverflow carousel of six slides (Cycle → Record → Classes → Majors → Application →
 Results): scroll or swipe sideways (one wheel flick = one slide), click a peeking slide, use the
 dots/arrows, or ← →. The Results slide calculates once scrolling settles and names anything missing.
-Classes are three requirement cards (Math / Science / Engineering, 2 each) with one-tap course adds,
-grade buttons and live counters from `/api/eligibility`. Styling: rika!/kitty's Blossom palette in hot
+Classes is one grade sheet per semester up to the one you apply in: completed semesters take A–F (with
+each semester's hours and GPA), the current one also takes "In progress" plus an expected grade, and
+"Use these grades for my GPA" fills the record via `/api/project-gpa`. A search box covers every
+undergraduate course in the TAMU catalog (`data/courses.json`, served by `/api/courses`; refresh it by
+re-collecting from catalog.tamu.edu), quick-add buttons offer the ETAM courses, and live counters come
+from `/api/eligibility`. Results add "What would raise your odds" (`/api/levers`: GPA +0.1/+0.25, reaching
+3.75, a top-quarter application, an extra choice with spare seats) and **Export plan**, a print-ready
+report (Save as PDF) or Markdown with your odds, ranked actions, classes and resume feedback
+(`static/report.js`). Styling: rika!/kitty's Blossom palette in hot
 pink and violet over a parallax sky of ASCII stars and cats (`static/ascii.js`), cram's dot bands
 (`static/dither.js`) and Geist Pixel figures, custom dropdowns (`static/pretty-select.js`). Copy is kept
 short, with links to the official ETAM pages and the methodology PDF. Fonts (Geist Mono, Geist Pixel,
@@ -29,6 +36,15 @@ images (PNG/JPG/WebP/GIF, detected by content; screenshots of a resume work), an
 files (text only; scanned PDFs have no text, so paste a screenshot instead), and scores six
 evidence dimensions plus fit per ranked major. It never writes essays: TAMU treats AI-written ETAM
 essays as an Honor Code matter.
+
+Grading is published and checked in code (`judge.RUBRIC`, `RUBRIC_SOURCES`, `FAIRNESS`, all served by
+`/api/meta`). Each dimension has a weight, behavioral anchors for levels 3/5/7/9 and cited sources (ETAM
+essay guidance, NACE competencies, ABET student outcomes, Texas A&M Career Center resume guidance).
+Before the AI sees any text, emails, phone numbers, links and a leading name line are removed
+(`/api/judge` reports `redactions`). Every score must quote the submission; quotes are checked
+verbatim after normalizing case, whitespace and punctuation, and a score above 4 with no matching quote
+is capped at 4 (quotes that could only come from an image are marked unverifiable). Bands
+(Top 25%, Typical...) come from the score, and suggested rewrites must start from a line the student wrote.
 
 On the Application step, Ctrl+V of an image (or dropping files on the box) adds it as an attachment.
 Images go to omp as `@file` attachments (tools still disabled) or to the Anthropic API as image blocks;

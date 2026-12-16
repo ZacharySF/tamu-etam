@@ -12,7 +12,7 @@ major's seats stay fixed, so auto-entry students absorb seats before holistic re
 
 import json
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from importlib.resources import files
 from math import log, sqrt
@@ -26,6 +26,11 @@ GPA_MISMATCH = 0.15
 GPA_MISMATCH_MIN_HOURS = 12
 CHEM_HEAVY = {"BMEN", "CHEN", "MSEN"}
 LOW_DATA_APPLICANTS = 15
+GPA_STEPS = (0.1, 0.25)
+AUTO_ENTRY_REACH = 0.35  # show the 3.75 lever only when it is this close
+STRONG_APPLICATION = 70  # overall score of a top-quarter application
+APPLICATION_BOOST = 15
+MIN_LEVER_GAIN = 0.01  # an extra choice must add at least 1 point to the chance of any listed offer
 
 
 @cache
@@ -400,3 +405,51 @@ def predict(applicant: Applicant, cycle: str, cohort_growth: float | None = None
     ]
     return Prediction(cycle, cfg["label"], elig, auto, results, max(0.0, unresolved), first_range,
                       applicant.judgment is None, growth, gpa_from_list, list_hours, warnings, assumptions)
+
+
+@dataclass(frozen=True)
+class Lever:
+    kind: str  # now | gpa | auto_entry | application | add_choice
+    label: str
+    first: float  # P(1st choice)
+    listed: float  # P(any listed choice)
+
+
+def levers(applicant: Applicant, cycle: str, cohort_growth: float | None = None) -> tuple[Lever, list[Lever]]:
+    """What-if changes the applicant controls, each re-run through predict(): (baseline, levers)."""
+    def run(kind: str, label: str, a: Applicant) -> tuple[Lever, Prediction]:
+        p = predict(a, cycle, cohort_growth)
+        return Lever(kind, label, p.choices[0].probability, sum(c.probability for c in p.choices)), p
+
+    base, pred = run("now", "Now", applicant)
+    if base.first >= 0.999 or pred.eligibility.status == "ineligible":
+        return base, []
+    found: list[Lever] = []
+    cum = applicant.cum_gpa
+    for step in GPA_STEPS:
+        gpa = min(4.0, round(cum + step, 2))
+        if gpa > cum:
+            found.append(run("gpa", f"GPA {gpa:.2f} (+{step:g})",
+                             replace(applicant, cum_gpa=gpa, term_gpa=min(4.0, applicant.term_gpa + step)))[0])
+    if 3.75 - AUTO_ENTRY_REACH <= cum < 3.75:
+        lever, p = run("auto_entry", "GPA 3.75: automatic entry",
+                       replace(applicant, cum_gpa=3.75, term_gpa=max(3.75, applicant.term_gpa)))
+        if p.auto_entry.status in ("qualifies", "pending"):
+            found.append(lever)
+    j = applicant.judgment
+    stronger = (Judgment(STRONG_APPLICATION, {}) if j is None else
+                Judgment(min(100, j.overall + APPLICATION_BOOST),
+                         {k: min(100, v + APPLICATION_BOOST) for k, v in j.major_fit.items()}))
+    found.append(run("application", "Top-quarter application" if j is None else f"Application +{APPLICATION_BOOST} points",
+                     replace(applicant, judgment=stronger))[0])
+    if len(applicant.choices) < 5:
+        majors = load_data()["majors"]
+        rates = holistic_rates(cycle, cohort_growth)
+        options = [m for m in majors if m not in applicant.choices and majors[m]["campus"] == applicant.campus]
+        if options:
+            code = max(options, key=lambda m: rates[m].lower)
+            lever = run("add_choice", f"Add {code} as choice {len(applicant.choices) + 1}",
+                        replace(applicant, choices=[*applicant.choices, code]))[0]
+            if lever.listed - base.listed >= MIN_LEVER_GAIN:
+                found.append(lever)
+    return base, found
