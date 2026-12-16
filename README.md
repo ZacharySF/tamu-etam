@@ -4,6 +4,14 @@ Estimates a Texas A&M General Engineering student's odds of placement in each ra
 Entry to a Major (ETAM). Inputs: GPA, classes, ranked majors (3–5), and an optional resume/portfolio
 that an AI reviewer scores in place of the essays. Unofficial; not affiliated with Texas A&M.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Cycle](docs/screenshots/1-cycle.png) | ![Record](docs/screenshots/2-record.png) |
+| ![Classes](docs/screenshots/3-classes.png) | ![Majors](docs/screenshots/4-majors.png) |
+| ![Application](docs/screenshots/5-application.png) | ![Results](docs/screenshots/6-results.png) |
+
 ## Run
 
 ```sh
